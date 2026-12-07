@@ -370,9 +370,9 @@ export default function FormularioF() {
       {/* Estado actual del formulario */}
       {/* <div className="mb-2 text-blue-700 font-semibold">Estado actual del formulario: {estadoInformacionF}</div> */}
       {/* Botones encima de los tabs */}
-      <div className="flex justify-between mb-4 items-center">
+      <div className="pa-statusbar">
         {/* Botón Cargar carta: solo visible si estado es Aprobado */}
-        <div style={{ visibility: estadoInformacionF === "Aprobado" ? "visible" : "hidden" }}>
+        <div className={estadoInformacionF === "Aprobado" ? "" : "pa-ghost"}>
           <button
             className="bg-lightBlue-600 text-white px-4 py-2 rounded mt-3"
             onClick={() => setShowModal(true)}
@@ -382,7 +382,7 @@ export default function FormularioF() {
           </button>
         </div>
         {/* Estado del formulario con icono de información */}
-        <p className="flex items-center gap-2">Estado del formulario: <span className="font-semibold text-lightBlue-600">{estadoInformacionF || ""}</span>
+        <p className="pa-status">Estado del formulario: <span className="pa-status__badge">{estadoInformacionF || ""}</span>
           <i
             className="fa-solid fa-circle-info text-blue-500 cursor-pointer"
             onClick={() => setIsOpen(true)}
@@ -390,7 +390,7 @@ export default function FormularioF() {
           ></i>
         </p>
         {/* Botón Enviar formulario: solo visible si estado es vacío, Iniciado, Guardado o Rechazado, pero mantiene el espacio */}
-        <div style={{ visibility: (!estadoInformacionF || estadoInformacionF === "Iniciado" || estadoInformacionF === "Guardado" || estadoInformacionF === "Rechazado") ? "visible" : "hidden" }}>
+        <div className={(!estadoInformacionF || estadoInformacionF === "Iniciado" || estadoInformacionF === "Guardado" || estadoInformacionF === "Rechazado") ? "" : "pa-ghost"}>
           <button
             className="bg-lightBlue-600 text-white px-4 py-2 rounded mt-3"
             onClick={handleSendForm}
@@ -514,7 +514,7 @@ export default function FormularioF() {
         </div>
       </Modal>
       {/* Tabs */}
-      <div className="relative flex border-b-2 border-gray-300">
+      <div className="pa-tabs relative border-b-2 border-gray-300">
         {["Informacion", "Empaque Primario", "Empaque Secundario", "Empaque Plastico", "Envases Retornables", "Distribucion Geografica"].map((tab) => {
           const isAvailable = isTabAvailable(tab);
           const isActive = activeTab === tab;
@@ -522,7 +522,7 @@ export default function FormularioF() {
           return (
             <button
               key={tab}
-              className={`p-3 px-6 text-lg font-semibold transition-all duration-300 rounded-t-lg relative ${
+              className={`pa-tab p-3 px-6 text-lg font-semibold transition-all duration-300 rounded-t-lg relative ${
                 isActive
                   ? "bg-white border-b-4 border-blue-500 text-blue-600 shadow-md"
                   : isAvailable
@@ -535,7 +535,7 @@ export default function FormularioF() {
             >
               {tab}
               {!isAvailable && (
-                <i className="fas fa-lock ml-2 text-gray-400 text-sm"></i>
+                <i className="fas fa-lock pa-tab__lock"></i>
               )}
             </button>
           );

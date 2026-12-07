@@ -24,6 +24,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
     titulares: "",
     origen: "",
     correoFacturacion: "",
+    tipoAsociado: "",
   });
   const [estado, setEstado] = useState(propEstado || ""); // Estado del formulario
   const [isDisabled, setIsDisabled] = useState(readonly); // Controlar si los campos están bloqueados
@@ -227,6 +228,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
           titulares: data.titulares || "",
           origen: data.origen || "",
           correoFacturacion: data.correoFacturacion || "",
+          tipoAsociado: data.tipoAsociado || "",
         });
 
         // Manejar el estado del formulario según el valor de "estado"
@@ -655,7 +657,21 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
           {/* Sexta fila */}
           <div className="grid grid-cols-2 gap-4 mb-4">
-            
+            <div>
+              <label className="block text-xs font-semibold mb-1" htmlFor="tipoAsociado">Tipo de Asociado</label>
+              <select
+                name="tipoAsociado"
+                id="tipoAsociado"
+                className="border p-2 w-full"
+                value={formData.tipoAsociado}
+                onChange={(e) => setFormData({ ...formData, tipoAsociado: e.target.value })}
+                disabled={isDisabled}
+              >
+                <option value="">Seleccione ...</option>
+                <option value="Importador">Importador</option>
+                <option value="Titular de registro">Titular de registro</option>
+              </select>
+            </div>
           </div>
 
           {/* Botón Guardar - Solo visible si no es readonly */}
@@ -727,6 +743,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                     ["13", "Titulares representados", "Número", "Cantidad de titulares de registros sanitarios representados en el plan por la empresa asociada a la Corporación, adicional a esta última."],
                     ["14", "Capital de origen (Nacional o Multinacional)", "Texto", "Diligencie si el capital de origen de su compañía es Nacional o Multinacional."],
                     ["15", "Correo de Facturación", "Texto", "Diligencie el correo de facturación de su compañía."],
+                    ["16", "Tipo de Asociado", "Lista", "Seleccione si su compañía es Importador o Titular de registro."],
                   ].map((row, index) => (
                     <tr key={index} className="hover:bg-gray-100">
                       {row.map((cell, cellIndex) => (

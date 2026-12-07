@@ -23,6 +23,10 @@ export default function FormularioF() {
   const [estadoInformacionB, setEstadoInformacionB] = useState(undefined);
   // Estado para controlar la validación de pestañas
   const [idInformacionB, setIdInformacionB] = useState(null);
+  // Modal para justificar productos sin registro INVIMA
+  const [productosSinInvima, setProductosSinInvima] = useState([]);
+  const [motivoSinInvima, setMotivoSinInvima] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
   React.useEffect(() => {
     if (typeof window !== "undefined") {
@@ -86,7 +90,7 @@ export default function FormularioF() {
   console.log("Estado del formulario:", estadoInformacionB);
 
   // Actualiza el estado en el backend usando idInformacionB del localStorage
-  const actualizaEstado = async () => {
+  const actualizaEstado = async (observacion = "") => {
     const idInformacionB = localStorage.getItem("idInformacionB");
     try {
       const response = await fetch(`${API_BASE_URL}/informacion-b/updateEstado/${idInformacionB}`, {
@@ -95,7 +99,8 @@ export default function FormularioF() {
         body: JSON.stringify({
           estado: "Pendiente",
           tendencia: "",
-          motivo: "OK"
+          motivo: "OK",
+          observacion
         }),
       });
 
@@ -176,6 +181,26 @@ export default function FormularioF() {
     }
   };
 
+  // "0", "N/A" o "NA" en Número de Registros indican que no hay registro INVIMA
+  const esSinRegistroInvima = (valor) =>
+    ["0", "N/A", "NA"].includes(String(valor ?? "").trim().toUpperCase());
+
+  const nombresSinInvima = [
+    ...new Set(productosSinInvima.map((p) => String(p.nombreGenerico || "").trim() || "(sin nombre genérico)")),
+  ];
+
+  const cerrarModalSinInvima = () => {
+    setProductosSinInvima([]);
+  };
+
+  const enviarConJustificacion = async () => {
+    const motivo = motivoSinInvima.trim();
+    if (!motivo) return;
+    setIsSending(true);
+    await actualizaEstado(`Productos sin registro INVIMA: ${nombresSinInvima.join(", ")}. Motivo: ${motivo}`);
+    setIsSending(false);
+  };
+
   const handleSendForm = () => {
     const confirmarYValidar = async () => {
       if (!window.confirm("¿Está seguro de que completó todo el formulario para revisión de Punto Azul? Una vez enviada la informacion no se podra volver a editar.")) {
@@ -198,6 +223,12 @@ export default function FormularioF() {
         const count = Array.isArray(data) ? data.length : 0;
         if (count <= 0) {
           alert("Debe registrar al menos un producto antes de enviar el formulario.");
+          return;
+        }
+        // Productos sin registro INVIMA: pedir justificación antes de enviar
+        const sinInvima = data.filter((p) => esSinRegistroInvima(p.numeroRegistros));
+        if (sinInvima.length > 0) {
+          setProductosSinInvima(sinInvima);
           return;
         }
         // Pasa la validación -> enviar
@@ -313,9 +344,9 @@ export default function FormularioF() {
         </div>
       </Backdrop>
       {/* Botones encima de los tabs */}
-      <div className="flex justify-between mb-4 items-center">
+      <div className="pa-statusbar">
         {/* Botón Cargar Formulario: solo visible si estado es Aprobado, pero mantiene el espacio */}
-        <div style={{ visibility: estadoInformacionB === "Aprobado" ? "visible" : "hidden" }}>
+        <div className={estadoInformacionB === "Aprobado" ? "" : "pa-ghost"}>
           <button
             className="bg-lightBlue-600 text-white px-4 py-2 rounded mt-3"
             onClick={() => setShowModal(true)}
@@ -324,7 +355,7 @@ export default function FormularioF() {
           </button>
         </div>
         {/* Estado del formulario con icono de información */}
-        <p className="flex items-center gap-2">Estado del formulario: <span className="font-semibold text-lightBlue-600">{estadoInformacionB || ""}</span>
+        <p className="pa-status">Estado del formulario: <span className="pa-status__badge">{estadoInformacionB || ""}</span>
           <i
             className="fa-solid fa-circle-info text-blue-500 cursor-pointer"
             onClick={() => setIsOpen(true)}
@@ -332,7 +363,7 @@ export default function FormularioF() {
           ></i>
         </p>
         {/* Botón Enviar formulario: solo visible si estado es vacío, Iniciado, Guardado o Rechazado */}
-        <div style={{ visibility: (!estadoInformacionB || estadoInformacionB === "Iniciado" || estadoInformacionB === "Guardado" || estadoInformacionB === "Rechazado") ? "visible" : "hidden" }}>
+        <div className={(!estadoInformacionB || estadoInformacionB === "Iniciado" || estadoInformacionB === "Guardado" || estadoInformacionB === "Rechazado") ? "" : "pa-ghost"}>
           <button
             className="bg-lightBlue-600 text-white px-4 py-2 rounded mt-3"
             onClick={handleSendForm}
@@ -396,14 +427,79 @@ export default function FormularioF() {
           Cancelar
         </button>
       </Modal>
+      {/* Modal: justificación de productos sin registro INVIMA */}
+      <Modal
+        isOpen={productosSinInvima.length > 0}
+        onRequestClose={cerrarModalSinInvima}
+        shouldCloseOnOverlayClick={false}
+        contentLabel="Productos sin registro INVIMA"
+        style={{
+          overlay: {
+            zIndex: 1000,
+            backgroundColor: "rgba(0, 0, 0, 0.5)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          content: {
+            position: "relative",
+            inset: "auto",
+            width: "90%",
+            maxWidth: "600px",
+            maxHeight: "85vh",
+            overflow: "auto",
+            padding: "24px",
+            borderRadius: "8px",
+          },
+        }}
+      >
+        <h2 className="text-xl font-bold mb-3">Productos sin registro INVIMA</h2>
+        <p className="mb-3 text-gray-700">
+          Hemos evidenciado que estos productos no cuentan con registro INVIMA, ¿por qué?
+        </p>
+        <ul className="list-disc pl-6 mb-4 text-gray-700 max-h-40 overflow-y-auto">
+          {nombresSinInvima.map((nombre) => (
+            <li key={nombre}>{nombre}</li>
+          ))}
+        </ul>
+        <label className="block text-xs font-semibold mb-1" htmlFor="motivoSinInvima">Motivo</label>
+        <textarea
+          id="motivoSinInvima"
+          className="border p-2 w-full rounded"
+          rows={4}
+          maxLength={1000}
+          placeholder="Explique por qué estos productos no cuentan con registro INVIMA"
+          value={motivoSinInvima}
+          onChange={(e) => setMotivoSinInvima(e.target.value)}
+          disabled={isSending}
+        />
+        <div className="flex justify-end gap-2 mt-3">
+          <button
+            type="button"
+            className="bg-gray-300 text-black px-4 py-2 rounded"
+            onClick={cerrarModalSinInvima}
+            disabled={isSending}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className={`bg-lightBlue-600 text-white px-4 py-2 rounded ${!motivoSinInvima.trim() || isSending ? "opacity-50 cursor-not-allowed" : ""}`}
+            onClick={enviarConJustificacion}
+            disabled={!motivoSinInvima.trim() || isSending}
+          >
+            {isSending ? "Enviando..." : "Enviar formulario"}
+          </button>
+        </div>
+      </Modal>
       {/* Tabs */}
-      <div className="relative  flex border-b-2 border-gray-300">
+      <div className="pa-tabs relative border-b-2 border-gray-300">
         {["Informacion", "Productos"].map((tab) => {
           const isAvailable = isTabAvailable(tab);
           return (
             <button
               key={tab}
-              className={`p-3 px-6 text-lg font-semibold transition-all duration-300 rounded-t-lg relative ${
+              className={`pa-tab p-3 px-6 text-lg font-semibold transition-all duration-300 rounded-t-lg relative ${
                 activeTab === tab
                   ? "bg-white border-b-4 border-blue-500 text-blue-600 shadow-md"
                   : isAvailable
@@ -415,7 +511,7 @@ export default function FormularioF() {
             >
               {tab}
               {!isAvailable && (
-                <i className="fas fa-lock absolute top-2 right-2 text-red-500 text-sm"></i>
+                <i className="fas fa-lock pa-tab__lock"></i>
               )}
             </button>
           );

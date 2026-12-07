@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import Image from "next/image";
 import { API_BASE_URL } from "../../utils/config";
 
-export default function Sidebar() {
+export default function Sidebar({ open = false, onClose }) {
   const [permisos, setPermisos] = useState([]); // Estado para almacenar los permisos del usuario
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -60,6 +60,12 @@ export default function Sidebar() {
     fetchPermisos();
   }, [router]);
 
+  // En móvil, cerrar el menú al navegar a otra página
+  useEffect(() => {
+    if (open && onClose) onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.asPath]);
+
   const handleLogout = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/logout`, {
@@ -77,60 +83,57 @@ export default function Sidebar() {
     }
   };
 
-  if (loading) {
-    return <p>Cargando permisos...</p>;
-  }
-
-  if (error) {
-    return <p>Error al cargar permisos: {error}</p>;
-  }
+  const accesosVisibles = ACCESOS_DISPONIBLES.filter((acceso) => permisos.includes(acceso.nombre));
 
   return (
     <>
-      <nav className="md:left-0 md:block md:fixed md:top-0 md:bottom-0 md:overflow-y-auto md:flex-row md:flex-nowrap md:overflow-hidden shadow-xl bg-lightBlue-100 flex flex-wrap items-center justify-between relative md:w-64 z-10 py-4 px-6">
-        <div className="md:flex-col md:items-stretch md:min-h-full md:flex-nowrap px-0 flex flex-wrap items-center justify-between w-full mx-auto">
-          {/* Brand */}
-          <div className="flex justify-center items-center">
-            <Link legacyBehavior href="/admin/dashboard">
-              <Image
-                src="/Logo_PuntoAzul_Horizontal.png"
-                alt="Logo Punto Azul"
-                width={250}
-                height={125}
-              />            
-            </Link>
-          </div>
+      {/* Fondo oscuro detrás del menú (solo móvil) */}
+      <div className={`pa-overlay ${open ? "is-open" : ""}`} onClick={onClose} aria-hidden="true" />
 
-          {/* Navigation */}
-          <ul className="md:flex-col md:min-w-full flex flex-col list-none">
-            {ACCESOS_DISPONIBLES.map((acceso) =>
-              permisos.includes(acceso.nombre) ? ( // Mostrar solo si el permiso está en la lista
-                <li key={acceso.nombre} className="items-center">
-                  <Link legacyBehavior href={acceso.ruta}>
-                    <button
-                      className="text-blueGray-700 hover:text-blueGray-500 text-xs uppercase py-3 font-bold block"
-                    >
-                      <i className={`${acceso.icono} text-blueGray-400 mr-2 text-sm`}></i>{" "}
-                      {acceso.nombre}
-                    </button>
-                  </Link>
-                </li>
-              ) : null
-            )}
-          </ul>
+      <nav className={`pa-sidebar bg-lightBlue-100 ${open ? "is-open" : ""}`} aria-label="Menú principal">
+        {/* Brand */}
+        <div className="pa-sidebar__brand">
+          <Link href="/admin/dashboard">
+            <Image
+              src="/Logo_PuntoAzul_Horizontal.png"
+              alt="Logo Punto Azul"
+              width={250}
+              height={125}
+              priority
+            />
+          </Link>
+          <button type="button" className="pa-sidebar__close" aria-label="Cerrar menú" onClick={onClose}>
+            <i className="fas fa-times"></i>
+          </button>
+        </div>
 
-          {/* Logout */}
-          <ul className="md:flex-col md:min-w-full flex flex-col list-none md:mb-4">
-            <li className="inline-flex">
-              <button
-                onClick={handleLogout}
-                className="text-blueGray-700 hover:text-blueGray-500 text-xs uppercase py-3 font-bold block"
+        {/* Navigation */}
+        <ul className="pa-menu">
+          {loading && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="pa-menu__skeleton" aria-hidden="true" />)}
+          {!loading && error && (
+            <li className="pa-menu__error">Error al cargar permisos: {error}</li>
+          )}
+          {!loading && !error && accesosVisibles.map((acceso) => (
+            // Mostrar solo si el permiso está en la lista
+            <li key={acceso.nombre}>
+              <Link
+                href={acceso.ruta}
+                className={`pa-menu__item ${router.pathname === acceso.ruta ? "is-active" : ""}`}
+                aria-current={router.pathname === acceso.ruta ? "page" : undefined}
               >
-                <i className="fas fa-circle-notch text-blueGray-400 mr-2 text-sm"></i>{" "}
-                Cerrar Sesión
-              </button>
+                <i className={acceso.icono}></i>
+                <span>{acceso.nombre}</span>
+              </Link>
             </li>
-          </ul>
+          ))}
+        </ul>
+
+        {/* Logout */}
+        <div className="pa-sidebar__footer">
+          <button type="button" onClick={handleLogout} className="pa-menu__item">
+            <i className="fas fa-circle-notch"></i>
+            <span>Cerrar Sesión</span>
+          </button>
         </div>
       </nav>
     </>

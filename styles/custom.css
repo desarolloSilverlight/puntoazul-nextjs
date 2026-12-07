@@ -1,0 +1,358 @@
+/*
+ * Estilos de la aplicación (layout, responsive y detalles visuales).
+ *
+ * IMPORTANTE: styles/tailwind.css es un archivo ya compilado y editado a mano,
+ * NO debe regenerarse con "npm run build:tailwind" porque se perderían sus
+ * estilos personalizados. Todo lo nuevo vive aquí.
+ * Se importa en pages/_app.js después de tailwind.css.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Utilidades que el código ya usa pero no estaban en tailwind.css      */
+/* ------------------------------------------------------------------ */
+.gap-1 { gap: 0.25rem; }
+.gap-2 { gap: 0.5rem; }
+.gap-3 { gap: 0.75rem; }
+.gap-4 { gap: 1rem; }
+.gap-8 { gap: 2rem; }
+
+@media (min-width: 768px) {
+  .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+:focus:not(:focus-visible) { outline: none; }
+:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+
+/* Campos de formulario: mismo ancho que su contenedor y foco corporativo */
+input.p-2.w-full,
+select.p-2.w-full,
+textarea.p-2.w-full {
+  width: 100%;
+  border-color: #cbd5e1;
+  border-radius: 6px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+input.p-2.w-full:focus,
+select.p-2.w-full:focus,
+textarea.p-2.w-full:focus {
+  outline: none;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+}
+input.p-2.w-full:disabled,
+select.p-2.w-full:disabled,
+textarea.p-2.w-full:disabled {
+  background-color: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+.grid > * { min-width: 0; }
+
+/* ------------------------------------------------------------------ */
+/* Estructura: sidebar + contenido                                     */
+/* ------------------------------------------------------------------ */
+.pa-main {
+  position: relative;
+  min-height: 100vh;
+}
+
+.pa-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(15, 23, 42, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.pa-overlay.is-open { opacity: 1; pointer-events: auto; }
+
+.pa-sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  width: 16rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
+  transition: transform 0.25s ease;
+}
+
+.pa-sidebar__brand {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0.25rem 0 0.75rem;
+}
+.pa-sidebar__brand a { display: block; line-height: 0; }
+.pa-sidebar__brand img { max-width: 100%; height: auto; }
+
+.pa-sidebar__close {
+  display: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0284c7;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.pa-menu,
+.pa-sidebar__footer {
+  list-style: none;
+  margin: 0;
+  background: #fff;
+  border: 1px solid #e5e1e1;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+.pa-menu {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.4rem;
+}
+.pa-sidebar__footer {
+  flex: 0 0 auto;
+  margin-top: 0.75rem;
+  padding: 0.4rem;
+}
+
+.pa-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.pa-menu__item i {
+  flex: 0 0 1.25rem;
+  text-align: center;
+  font-size: 0.95rem;
+  color: #94a3b8;
+  transition: color 0.15s ease;
+}
+.pa-menu__item:hover { background: #e0f2fe; color: #0369a1; }
+.pa-menu__item:hover i { color: #0284c7; }
+.pa-menu__item.is-active {
+  background: #e0f2fe;
+  color: #0284c7;
+  box-shadow: inset 3px 0 0 #0284c7;
+}
+.pa-menu__item.is-active i { color: #0284c7; }
+
+.pa-menu__skeleton {
+  height: 2.25rem;
+  margin: 0.35rem;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: pa-shimmer 1.2s infinite linear;
+}
+@keyframes pa-shimmer { to { background-position: -200% 0; } }
+
+.pa-menu__error {
+  padding: 0.75rem;
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+/* El contenido deja espacio para el sidebar fijo solo en escritorio */
+@media (min-width: 768px) {
+  .pa-main { margin-left: 16rem; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Barra superior                                                      */
+/* ------------------------------------------------------------------ */
+.pa-navbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 2.5rem;
+  background: linear-gradient(270deg, #1c9fd4 0%, #f2f1e4 100%);
+}
+.pa-navbar__role,
+.pa-navbar__user {
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-navbar__role { color: #0284c7; }
+.pa-navbar__user { margin-left: auto; color: #fff; text-decoration: none; }
+.pa-navbar__user i { margin-right: 0.4rem; }
+.pa-navbar__user:hover { text-decoration: underline; }
+
+.pa-burger {
+  display: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #0284c7;
+  font-size: 1.15rem;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+}
+
+/* Encabezado degradado: mismo degradado que la barra para que no haya costura */
+.pa-header {
+  position: relative;
+  padding: 5.5rem 0 4.5rem;
+  background: linear-gradient(270deg, #1c9fd4 0%, #f2f1e4 100%);
+}
+
+/* ------------------------------------------------------------------ */
+/* Estado del formulario y pestañas (Literal B / Línea Base)           */
+/* ------------------------------------------------------------------ */
+.pa-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+.pa-statusbar button { margin-top: 0; }
+
+.pa-status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.pa-status__badge {
+  padding: 0.15rem 0.75rem;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0284c7;
+  font-weight: 600;
+}
+.pa-status i { margin-left: 0.15rem; }
+
+.pa-ghost { visibility: hidden; }
+
+.pa-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.pa-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.pa-tab__lock { color: #ef4444; font-size: 0.8rem; }
+
+/* ------------------------------------------------------------------ */
+/* Móvil / tablet                                                      */
+/* ------------------------------------------------------------------ */
+@media (max-width: 767px) {
+  .pa-sidebar {
+    width: 18rem;
+    max-width: 85vw;
+    transform: translateX(-100%);
+    box-shadow: none;
+    visibility: hidden; /* cerrado: sin sombra ni foco por teclado */
+    transition: transform 0.25s ease, visibility 0s linear 0.25s;
+  }
+  .pa-sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+    transition: transform 0.25s ease, visibility 0s;
+  }
+  .pa-sidebar__close { display: inline-flex; align-items: center; justify-content: center; }
+
+  .pa-navbar {
+    position: fixed;
+    height: 3.25rem;
+    padding: 0 0.75rem;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+  }
+  .pa-navbar__role { display: none; }
+  .pa-burger { display: inline-flex; }
+  .pa-navbar__user { font-size: 0.8rem; max-width: 60vw; }
+
+  .pa-header { padding: 4.25rem 0 1.5rem; }
+
+  /* Formularios: de 3-5 columnas a 2 en tablet */
+  .grid-cols-3,
+  .grid-cols-4,
+  .grid-cols-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .p-6 { padding: 1rem; }
+}
+
+@media (max-width: 640px) {
+  .pa-statusbar { flex-direction: column; align-items: stretch; text-align: center; }
+  .pa-statusbar > * { width: 100%; }
+  .pa-statusbar button { width: 100%; }
+  .pa-ghost { display: none; }
+  .pa-tab { padding-left: 1rem; padding-right: 1rem; }
+}
+
+/* Tablet / laptop pequeña: el sidebar ocupa espacio, menos columnas para que los campos respiren */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .grid-cols-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .grid-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 520px) {
+  .grid-cols-2,
+  .grid-cols-3,
+  .grid-cols-4,
+  .grid-cols-5 { grid-template-columns: minmax(0, 1fr); }
+}

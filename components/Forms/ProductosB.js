@@ -179,7 +179,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
       const numeroProducto = i + 1;
 
       if (!producto.razonSocial || producto.razonSocial.trim() === "") {
-        alert(`Producto ${numeroProducto}: El campo "Razón Social" es obligatorio.`);
+        alert(`Producto ${numeroProducto}: El campo "Titular de Registro" es obligatorio.`);
         return;
       }
       if (!producto.marca || producto.marca.trim() === "") {
@@ -419,7 +419,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
     // Crear múltiples filas de ejemplo para mostrar cómo se maneja múltiples productos
     const plantillaData = [
       {
-        "Razón Social": "Ejemplo Empresa S.A.S",
+        "Titular de Registro": "Ejemplo Empresa S.A.S",
         "Marca": "Marca Ejemplo 1",
         "Nombre Genérico": "Acetaminofén",
         "Número de Registros": "INVIMA-123456",
@@ -437,7 +437,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         "Fabricación": "Local"
       },
       {
-        "Razón Social": "Ejemplo Empresa S.A.S",
+        "Titular de Registro": "Ejemplo Empresa S.A.S",
         "Marca": "Marca Ejemplo 2",
         "Nombre Genérico": "Ibuprofeno",
         "Número de Registros": "INVIMA-789123",
@@ -455,7 +455,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         "Fabricación": "Importado"
       },
       {
-        "Razón Social": "Ejemplo Empresa S.A.S",
+        "Titular de Registro": "Ejemplo Empresa S.A.S",
         "Marca": "Marca Ejemplo 3",
         "Nombre Genérico": "Aspirina",
         "Número de Registros": "INVIMA-456789",
@@ -480,7 +480,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
     // Configurar ancho de columnas (sin columnas de totales finales)
     ws['!cols'] = [
-      { width: 25 }, // Razón Social
+      { width: 25 }, // Titular de Registro
       { width: 20 }, // Marca
       { width: 25 }, // Nombre Genérico
       { width: 20 }, // Número de Registros
@@ -533,7 +533,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
           const erroresFila = [];
 
           // Mapear nombres de columnas (flexible para diferentes formatos)
-          const razonSocial = row["Razón Social"] || row["razonSocial"] || "";
+          const razonSocial = row["Titular de Registro"] || row["Razón Social"] || row["razonSocial"] || "";
           const marca = row["Marca"] || row["marca"] || "";
           const nombreGenerico = row["Nombre Genérico"] || row["nombreGenerico"] || "";
           const numeroRegistros = row["Número de Registros"] || row["numeroRegistros"] || "";
@@ -556,7 +556,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
           // Validaciones de campos obligatorios
           if (!razonSocial || String(razonSocial).trim() === "") {
-            erroresFila.push("Razón Social es requerida");
+            erroresFila.push("Titular de Registro es requerido");
           }
           if (!marca || String(marca).trim() === "") {
             erroresFila.push("Marca es requerida");
@@ -853,7 +853,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
               <thead>
                 <tr className="bg-gray-200">
                   <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">No.</th>
-                  <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Razón Social</th>
+                  <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Titular de Registro</th>
                   <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Marca</th>
                   <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Nombre Generico</th>
                   <th rowSpan={4} colSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Número de Registros</th>
@@ -1257,7 +1257,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                 </thead>
                 <tbody>
                   {[
-                    ["1", "Razón Social", "Texto", "Razón social/Nombre de cada persona natural o jurídica (titular de registro) representada por la empresa participante. Titular de registro del medicamento a relacionar."],
+                    ["1", "Titular de Registro", "Texto", "Razón social/Nombre de cada persona natural o jurídica (titular de registro) representada por la empresa participante. Titular de registro del medicamento a relacionar."],
                     ["2", "Marca", "Texto", "Nombre comercial del medicamento. (Si el medicamento no es de marca, diligencie únicamente el nombre genérico en la casilla D"],
                     ["3", "Nombre genérico", "Texto", "Nombre genérico del medicamento. Solamente si no llenó la casilla C."],
                     ["4", "Número de registro", "Texto", "Número, otorgado por el INVIMA, correspondiente al registro sanitario de cada uno de los medicamentos. Únicamente registro de medicamentos. Si es medicamento vital, no debe diligenciar nada, y deberá aclararlo en observaciones."],

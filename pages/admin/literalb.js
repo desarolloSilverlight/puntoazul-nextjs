@@ -336,7 +336,7 @@ export default function FormularioF() {
   };
 
   return (
-    <div className="mt-10 p-4 bg-gray-100 min-h-screen">
+    <div className="min-h-screen">
       <Backdrop open={isUploading} sx={{ color: '#fff', zIndex: (theme) => theme.zIndex.modal + 1000 }}>
         <div className="flex flex-col items-center">
           <Oval color="#1976d2" height={60} width={60} secondaryColor="#90caf9" strokeWidth={5} />

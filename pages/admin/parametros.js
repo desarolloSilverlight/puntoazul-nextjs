@@ -31,7 +31,7 @@ export default function Users() {
   return (
     <>
       <div className="flex flex-wrap">
-        <div className="w-full lg:w-12 px-4">
+        <div className="w-full px-4">
           {view === "table" ? (
             <CardSettings color="light" onNew={handleNew} onEdit={handleEdit} />
           ) : (

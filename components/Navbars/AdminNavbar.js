@@ -25,15 +25,18 @@ export default function Navbar({ onMenuClick }) {
         <button
           type="button"
           className="pa-burger"
-          aria-label="Abrir menú"
+          aria-label="Mostrar u ocultar menú"
+          title="Mostrar u ocultar menú"
           onClick={onMenuClick}
         >
           <i className="fas fa-bars"></i>
         </button>
-        {mostrarPerfil && <span className="pa-navbar__role">{perfil}</span>}
         <Link href="/admin/mi-perfil" className="pa-navbar__user" title="Mi perfil">
-          <i className="fas fa-user-circle"></i>
-          {username}
+          <span className="pa-avatar" aria-hidden="true">{username.trim().charAt(0)}</span>
+          <span className="pa-navbar__id">
+            <span className="pa-navbar__name">{username}</span>
+            {mostrarPerfil && <span className="pa-navbar__role">{perfil}</span>}
+          </span>
         </Link>
       </nav>
       {/* End Navbar */}

@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 // components
 import AdminNavbar from "components/Navbars/AdminNavbar.js";
 import Sidebar from "components/Sidebar/Sidebar.js";
-import HeaderStats from "components/Headers/HeaderStats.js";
 import HeaderStatsB from "components/Headers/HeaderStatsB.js";
 import HeaderStatsF from "components/Headers/HeaderStatsF.js";
 import FooterAdmin from "components/Footers/FooterAdmin.js";
@@ -12,11 +11,24 @@ export default function Admin({ children, username }) {
   const [perfil, setPerfil] = useState("");
   const [menuOpen, setMenuOpen] = useState(false); // Menú lateral en móvil
 
-  // Obtener el perfil desde localStorage
+  const [collapsed, setCollapsed] = useState(false); // Menú lateral oculto en escritorio
+
+  // Obtener el perfil y la preferencia del menú desde localStorage
   useEffect(() => {
     const storedPerfil = localStorage.getItem("perfil");
     setPerfil(storedPerfil);
+    setCollapsed(localStorage.getItem("menuOculto") === "1");
   }, []);
+
+  // El mismo botón abre el menú en móvil y lo muestra/oculta en escritorio
+  const toggleMenu = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      setMenuOpen(true);
+      return;
+    }
+    localStorage.setItem("menuOculto", collapsed ? "0" : "1");
+    setCollapsed(!collapsed);
+  };
 
   // Con el menú abierto en móvil: bloquear el scroll de fondo y cerrar con Escape
   useEffect(() => {
@@ -33,29 +45,24 @@ export default function Admin({ children, username }) {
     };
   }, [menuOpen]);
 
-  // Renderizar el componente HeaderStats según el perfil
-  const renderHeaderStats = () => {
+  // Banner de imágenes para Asociados y Vinculados
+  const renderBanner = () => {
     const p = (perfil || "").toLowerCase();
-    if (p.includes("administrador") || p === "empleado" || p === "administradorb" || p === "administradorf" || p === "validadorf" || p === "validadorb" ) {
-      // Administrador, AdministradorB, AdministradorF y Empleado usan header de administrador
-      return <HeaderStats />;
-    } else if (p.includes("asociado")) {
-      return <HeaderStatsB />;
-    } else if (p.includes("vinculado")) {
-      return <HeaderStatsF />;
-    } else {
-      return null; // Si no hay perfil válido, no renderizar nada
-    }
+    const Banner = p.includes("asociado") ? HeaderStatsB : p.includes("vinculado") ? HeaderStatsF : null;
+    return Banner ? (
+      <div className="pa-banner">
+        <Banner />
+      </div>
+    ) : null;
   };
 
   return (
     <>
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
-      <div className="pa-main bg-blueGray-100">
-        <AdminNavbar username={username} onMenuClick={() => setMenuOpen(true)} />
-        {/* Header */}
-        {renderHeaderStats()}
-        <div className="px-4 md:px-10 mx-auto w-full-m-24 ">
+      <Sidebar open={menuOpen} collapsed={collapsed} onClose={() => setMenuOpen(false)} />
+      <div className={`pa-main ${collapsed ? "is-wide" : ""}`}>
+        <AdminNavbar username={username} onMenuClick={toggleMenu} />
+        <div className="pa-content">
+          {renderBanner()}
           {children}
           <FooterAdmin />
         </div>

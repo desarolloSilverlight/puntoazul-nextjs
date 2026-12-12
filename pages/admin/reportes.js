@@ -38,6 +38,13 @@ export default function Reportes() {
   const [consolidadoF, setConsolidadoF] = useState(null); // { resumenBase, resumenPlasticos }
   const [consolidadoB, setConsolidadoB] = useState(null); // { filas, total }
   const [cargandoConsolidado, setCargandoConsolidado] = useState(false);
+  // Año con el que se hizo la última búsqueda (el selector puede cambiar sin volver a buscar)
+  const [anoConsultado, setAnoConsultado] = useState("");
+  const [generandoZip, setGenerandoZip] = useState(false);
+  // Modal para cambiar el estado de un formulario
+  const [empresaEditar, setEmpresaEditar] = useState(null);
+  const [nuevoEstado, setNuevoEstado] = useState("");
+  const [guardandoEstado, setGuardandoEstado] = useState(false);
   
   // Estados para paginación y búsqueda de la tabla
   const [paginaActual, setPaginaActual] = useState(1);
@@ -162,8 +169,8 @@ export default function Reportes() {
     }
 
     // Cargar años disponibles para reportes que los requieren
-  if ((literal === "linea_base" && (value === "toneladas" || value === "rangos" || value === "facturacion" || value === "consolidado" || value === "estado")) ||
-    (literal === "literal_b" && (value === "grupo" || value === "variacion_grupo" || value === "facturacion" || value === "consolidado" || value === "estado"))) {
+  if ((literal === "linea_base" && (value === "toneladas" || value === "rangos" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria")) ||
+    (literal === "literal_b" && (value === "grupo" || value === "variacion_grupo" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria"))) {
       try {
         const endpoint = literal === "linea_base" 
           ? `${API_BASE_URL}/informacion-f/getAnosReporte`
@@ -216,6 +223,106 @@ export default function Reportes() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [perfilUsuario]);
 
+  // Estados posibles de un formulario
+  const ESTADOS_FORMULARIO = [
+    { valor: "Guardado", descripcion: "Su formulario se va guardando pero aún no lo puede ver el personal de Punto Azul." },
+    { valor: "Pendiente", descripcion: "Está pendiente de revisión por el personal de Punto Azul." },
+    { valor: "Rechazado", descripcion: "Su formulario ha sido devuelto por algún motivo que se especifica en el correo." },
+    { valor: "Aprobado", descripcion: "Su formulario ya está pendiente por cargar la carta firmada de aprobación." },
+    { valor: "Finalizado", descripcion: "Ha terminado el proceso de reporte." },
+  ];
+
+  // Opciones según el estado actual: Finalizado → Aprobado/Rechazado,
+  // Rechazado → Aprobado/Finalizado, Aprobado → Rechazado/Finalizado.
+  // Cualquier otro estado (Guardado, Pendiente) → Aprobado/Rechazado.
+  const opcionesEstado = (estadoActual) => {
+    const actual = String(estadoActual || "").toLowerCase();
+    let valores = ["Aprobado", "Rechazado"];
+    if (actual.includes("rechazado")) valores = ["Aprobado", "Finalizado"];
+    else if (actual.includes("aprobado")) valores = ["Rechazado", "Finalizado"];
+    return ESTADOS_FORMULARIO.filter((e) => valores.includes(e.valor));
+  };
+
+  const abrirEditarEstado = (empresa) => {
+    setNuevoEstado("");
+    setEmpresaEditar(empresa);
+  };
+
+  const cerrarEditarEstado = () => {
+    if (guardandoEstado) return;
+    setEmpresaEditar(null);
+    setNuevoEstado("");
+  };
+
+  // Cambia el estado del formulario (Línea Base o Literal B) del año consultado
+  const guardarNuevoEstado = async () => {
+    if (!empresaEditar || !nuevoEstado) return;
+    setGuardandoEstado(true);
+    try {
+      const modulo = literal === "linea_base" ? "informacion-f" : "informacion-b";
+      const response = await fetch(`${API_BASE_URL}/${modulo}/cambiarEstado`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nit: empresaEditar.nit,
+          ano: parseInt(anoConsultado || ano, 10),
+          estado: nuevoEstado,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message || `Error ${response.status}`);
+      }
+
+      // Refleja el cambio en la tabla sin volver a consultar
+      setDatosReporte((prev) =>
+        Array.isArray(prev)
+          ? prev.map((e) => (e.nit === empresaEditar.nit ? { ...e, estado: nuevoEstado } : e))
+          : prev
+      );
+      setEmpresaEditar(null);
+      setNuevoEstado("");
+    } catch (error) {
+      console.error("Error al cambiar el estado:", error);
+      alert("No se pudo cambiar el estado: " + error.message);
+    } finally {
+      setGuardandoEstado(false);
+    }
+  };
+
+  // Descarga un ZIP con las cartas de las empresas en estado Finalizado del año consultado
+  const generarZipCartas = async () => {
+    setGenerandoZip(true);
+    try {
+      const modulo = literal === "linea_base" ? "informacion-f" : "informacion-b";
+      const response = await fetch(`${API_BASE_URL}/${modulo}/descargarCartasZip`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ano: parseInt(anoConsultado, 10) }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message || `Error ${response.status}`);
+      }
+
+      const url = URL.createObjectURL(await response.blob());
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = `cartas_${literal}_${anoConsultado}.zip`;
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      console.error("Error al generar el ZIP:", error);
+      alert("No se pudo generar el ZIP: " + error.message);
+    } finally {
+      setGenerandoZip(false);
+    }
+  };
+
   // Evento del botón Buscar
   const handleBuscar = async () => {
     // Validar campos requeridos según el tipo de reporte
@@ -225,8 +332,8 @@ export default function Reportes() {
     }
     
     // Validar año para reportes que lo requieren
-  if (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado")) ||
-     (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado"))) && !ano) {
+  if (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
+     (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && !ano) {
       alert("Por favor selecciona el Año para este reporte");
       return;
     }
@@ -382,7 +489,11 @@ export default function Reportes() {
         }
         if (literal === "linea_base") {
           // Para estado, usar endpoint específico
-          if (reporte === "estado") {
+          if (reporte === "auditoria") {
+            // Auditoría Línea Base: consulta la tabla auditoriaF del año
+            endpoint = `${API_BASE_URL}/informacion-f/reporteAuditoria`;
+            datosEnvio.ano = parseInt(ano);
+          } else if (reporte === "estado") {
             endpoint = `${API_BASE_URL}/informacion-f/reporteEstado`;
             datosEnvio.cliente = cliente || null;
             datosEnvio.ano = parseInt(ano);
@@ -505,6 +616,10 @@ export default function Reportes() {
             endpoint = `${API_BASE_URL}/informacion-b/reporteGrupoPeso`;
             datosEnvio.cliente = null; // Todos los clientes
             datosEnvio.ano = parseInt(ano);
+          } else if (reporte === "auditoria") {
+            // Auditoría Literal B: consulta la tabla auditoriaB del año
+            endpoint = `${API_BASE_URL}/informacion-b/reporteAuditoria`;
+            datosEnvio.ano = parseInt(ano);
           } else if (reporte === "estado") {
             endpoint = `${API_BASE_URL}/informacion-b/reporteEstado`;
             datosEnvio.cliente = cliente || null;
@@ -570,6 +685,7 @@ export default function Reportes() {
         
         setDatosReporte(datosParaTabla);
         setTablaDatos(datosParaTabla);
+        setAnoConsultado(ano);
         
         // Debug temporal: mostrar valores únicos de grupo para reportes de grupo
         if (literal === "literal_b" && reporte === "grupo" && Array.isArray(datosParaTabla)) {
@@ -585,8 +701,12 @@ export default function Reportes() {
         setPaginaActual(1);
         setBusquedaTabla("");
       } else {
-        console.error("Error en la respuesta:", response.statusText);
-        alert("Error al obtener los datos del reporte");
+        console.error("Error en la respuesta:", response.status, response.statusText);
+        const detalle = await response.json().catch(() => null);
+        alert(
+          "Error al obtener los datos del reporte" +
+          ` (${response.status}${detalle?.message ? ": " + (Array.isArray(detalle.message) ? detalle.message.join(", ") : detalle.message) : ""})`
+        );
       }
     } catch (error) {
       console.error("Error al realizar la consulta:", error);
@@ -786,6 +906,30 @@ export default function Reportes() {
     };
   };
 
+  // Auditoría: columnas dinámicas (todas las que devuelva el backend)
+  const columnasAuditoria = (filas) => {
+    const cols = [];
+    (filas || []).forEach((f) => Object.keys(f || {}).forEach((k) => { if (!cols.includes(k)) cols.push(k); }));
+    return cols;
+  };
+  const valorCelda = (v) => {
+    if (v === null || v === undefined || v === '') return '';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v);
+  };
+  const filtrarYPaginarAuditoria = (filas) => {
+    const q = busquedaTabla.toLowerCase();
+    const filtradas = q
+      ? filas.filter((f) => Object.values(f || {}).some((v) => valorCelda(v).toLowerCase().includes(q)))
+      : filas;
+    const inicio = (paginaActual - 1) * filasPorPagina;
+    return {
+      datos: filtradas.slice(inicio, inicio + filasPorPagina),
+      totalResultados: filtradas.length,
+      totalPaginas: Math.ceil(filtradas.length / filasPorPagina),
+    };
+  };
+
   // Función para exportar reporte a Excel
   const exportarAExcel = async () => {
     // Validación especial para consolidado
@@ -931,6 +1075,10 @@ export default function Reportes() {
           const totalFac = datosFacturacion.reduce((a,b)=>a+(b.facturacion||0),0);
           datosParaExcel.push(['TOTAL', totalEmp, totalTon, '-', totalFac]);
         }
+      } else if (reporte === 'auditoria') {
+        // Auditoría: todas las columnas que devuelva el backend
+        encabezados = columnasAuditoria(datosReporte);
+        datosParaExcel = datosReporte.map(fila => encabezados.map(c => valorCelda(fila[c])));
       } else if (reporte === 'estado') {
         // Reporte de estado (línea base o literal B)
         encabezados = ['Empresa', 'NIT', 'Correo Facturación', 'Estado'];
@@ -2241,7 +2389,6 @@ export default function Reportes() {
       const response = await fetch(`${API_BASE_URL}/parametros`, {
         method: "GET",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
       });
       
       if (response.ok) {
@@ -2651,6 +2798,7 @@ export default function Reportes() {
           { value: "facturacion", label: "Facturación" },
           { value: "consolidado", label: "Consolidado" },
           { value: "estado", label: "Estado" },
+          { value: "auditoria", label: "Auditoría" },
         ]
       : literal === "linea_base"
       ? [
@@ -2659,11 +2807,50 @@ export default function Reportes() {
           { value: "facturacion", label: "Facturación" },
           { value: "consolidado", label: "Consolidado" },
           { value: "estado", label: "Estado" },
+          { value: "auditoria", label: "Auditoría" },
         ]
       : [];
 
   return (
     <>
+      {empresaEditar && (
+        <div className="pa-modal" role="dialog" aria-modal="true" onClick={cerrarEditarEstado}>
+          <div className="pa-modal__box" onClick={(e) => e.stopPropagation()}>
+            <h3 className="pa-modal__title">Cambiar estado del formulario</h3>
+            <p className="pa-modal__sub">
+              {empresaEditar.nombre || "N/A"} · NIT {empresaEditar.nit || "N/A"} · Año {anoConsultado || ano}
+            </p>
+            <div className="pa-modal__options">
+              {opcionesEstado(empresaEditar.estado).map((e) => (
+                <label
+                  key={e.valor}
+                  className={`pa-modal__option ${nuevoEstado === e.valor ? "is-selected" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="nuevoEstado"
+                    value={e.valor}
+                    checked={nuevoEstado === e.valor}
+                    onChange={() => setNuevoEstado(e.valor)}
+                  />
+                  <span>
+                    <strong>{e.valor}</strong>
+                    <small>{e.descripcion}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            <div className="pa-modal__actions">
+              <button type="button" className="pa-btn-ghost" onClick={cerrarEditarEstado} disabled={guardandoEstado}>
+                Cancelar
+              </button>
+              <button type="button" className="pa-btn" onClick={guardarNuevoEstado} disabled={!nuevoEstado || guardandoEstado}>
+                {guardandoEstado ? "Guardando…" : "Guardar estado"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap justify-center mt-8">
         <div className="w-full max-w-2xl bg-white rounded shadow-lg p-6">
           <h2 className="text-blueGray-700 text-xl font-semibold mb-6">Reportes</h2>
@@ -2706,8 +2893,8 @@ export default function Reportes() {
               </select>
             </div>
             {/* Selector Cliente - oculto para reportes que no necesitan cliente específico */}
-      {!(((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado")) ||
-        (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado")))) && (
+      {!(((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
+        (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")))) && (
               <div className="p-2">
                 <label className="block text-xs font-semibold mb-1">Seleccione Cliente</label>
                 <select
@@ -2726,8 +2913,8 @@ export default function Reportes() {
               </div>
             )}
             {/* Selector Año (para reportes que requieren año) */}
-            {((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado")) ||
-              (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado"))) && (
+            {((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
+              (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && (
               <div className="p-2">
                 <label className="block text-xs font-semibold mb-1">Seleccione Año</label>
                 <select
@@ -2746,11 +2933,11 @@ export default function Reportes() {
               </div>
             )}
             {/* Botón Buscar */}
-            <div className="flex justify-between items-center">
+            <div className={`flex flex-wrap items-center gap-2 ${reporte === "estado" || reporte === "auditoria" ? "pa-report-actions" : ""}`}>
               <button
                 className="bg-blueGray-600 h-12 text-white font-bold uppercase text-xs px-4 py-2 rounded shadow hover:shadow-md outline-none focus:outline-none  ease-linear transition-all duration-150"
                 onClick={handleBuscar}
-                disabled={!literal || !reporte || (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado")) || (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado"))) && !ano)}
+                disabled={!literal || !reporte || (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) || (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && !ano)}
                 title={
                   ((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion")) ||
                    (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado")))
@@ -2769,6 +2956,21 @@ export default function Reportes() {
                   title="Exportar reporte a Excel"
                 >
                   📊 Exportar Excel
+                </button>
+              )}
+
+              {/* Botón Generar ZIP: Línea Base y Literal B, reporte Estado */}
+              {(literal === "literal_b" || literal === "linea_base") && reporte === "estado" && Array.isArray(datosReporte) &&
+                datosReporte.some((empresa) => empresa.estado?.toLowerCase().includes("finalizado")) && (
+                <button
+                  type="button"
+                  className="pa-btn h-12 text-xs uppercase"
+                  onClick={generarZipCartas}
+                  disabled={generandoZip}
+                  title={`Descargar las cartas de las empresas finalizadas del año ${anoConsultado}`}
+                >
+                  <i className={generandoZip ? "fas fa-spinner fa-spin" : "fas fa-file-archive"}></i>
+                  {generandoZip ? "Generando..." : "Generar ZIP"}
                 </button>
               )}
             </div>
@@ -2905,7 +3107,90 @@ export default function Reportes() {
           {/* Tabla de datos del reporte */}
           {datosReporte && Array.isArray(datosReporte) && datosReporte.length > 0 && (
             <>
-            {reporte === 'toneladas' && literal === 'linea_base' ? (
+            {reporte === 'auditoria' ? (
+              (() => {
+                const columnas = columnasAuditoria(datosReporte);
+                const { datos, totalResultados, totalPaginas } = filtrarYPaginarAuditoria(datosReporte);
+                return (
+                  <div className="mt-8">
+                    <h3 className="text-lg font-semibold mb-4 text-center">
+                      Auditoría de {literal === 'literal_b' ? 'Literal B' : 'Línea Base'} - {anoConsultado}
+                    </h3>
+                    <div className="mb-4 flex flex-wrap justify-between items-center gap-4">
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm">Mostrar:</label>
+                        <select
+                          value={filasPorPagina}
+                          onChange={(e) => { setFilasPorPagina(Number(e.target.value)); setPaginaActual(1); }}
+                          className="border border-gray-300 rounded px-2 py-1 text-sm"
+                        >
+                          <option value={5}>5</option>
+                          <option value={10}>10</option>
+                          <option value={25}>25</option>
+                          <option value={50}>50</option>
+                        </select>
+                        <span className="text-sm">resultados</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm">Buscar:</label>
+                        <input
+                          type="text"
+                          value={busquedaTabla}
+                          onChange={handleBusquedaChange}
+                          className="border border-gray-300 rounded px-3 py-1 text-sm"
+                          placeholder="Buscar en cualquier campo..."
+                        />
+                      </div>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse border border-gray-300 text-sm">
+                        <thead>
+                          <tr className="bg-blue-100">
+                            {columnas.map((c) => (
+                              <th key={c} className="border border-gray-300 px-3 py-2 text-left font-semibold whitespace-nowrap">{c}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {datos.map((fila, i) => (
+                            <tr key={i} className="hover:bg-gray-50">
+                              {columnas.map((c) => (
+                                <td key={c} className="border border-gray-300 px-3 py-2 align-top">{valorCelda(fila[c])}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="mt-4 flex flex-wrap justify-between items-center gap-4">
+                      <div className="text-sm text-gray-600">
+                        Mostrando {datos.length === 0 ? 0 : ((paginaActual - 1) * filasPorPagina) + 1} a{' '}
+                        {Math.min(paginaActual * filasPorPagina, totalResultados)} de {totalResultados} resultados
+                      </div>
+                      {totalPaginas > 1 && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => setPaginaActual(Math.max(1, paginaActual - 1))}
+                            disabled={paginaActual === 1}
+                            className="px-3 py-1 border border-gray-300 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                          >
+                            Anterior
+                          </button>
+                          <span className="text-sm">Página {paginaActual} de {totalPaginas}</span>
+                          <button
+                            onClick={() => setPaginaActual(Math.min(totalPaginas, paginaActual + 1))}
+                            disabled={paginaActual === totalPaginas}
+                            className="px-3 py-1 border border-gray-300 rounded text-sm disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
+                          >
+                            Siguiente
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : reporte === 'toneladas' && literal === 'linea_base' ? (
               // Tabla especializada para comparación de toneladas
               (() => {
                 const datosProcesados = procesarDatosToneladas();
@@ -3208,6 +3493,7 @@ export default function Reportes() {
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">NIT</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Correo Facturación</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Estado</th>
+                            <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Acción</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Documento Adjunto</th>
                           </tr>
                         </thead>
@@ -3253,6 +3539,15 @@ export default function Reportes() {
                                   <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getEstadoColor(empresa.estado)}`}>
                                     {empresa.estado || 'Sin estado'}
                                   </span>
+                                </td>
+                                <td className="border border-gray-300 px-4 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirEditarEstado(empresa)}
+                                    className="pa-btn-edit"
+                                  >
+                                    <i className="fas fa-pen" aria-hidden="true"></i> Editar
+                                  </button>
                                 </td>
                                 <td className="border border-gray-300 px-4 py-3 text-center">
                                   {urlDocumento ? (
@@ -3694,6 +3989,7 @@ export default function Reportes() {
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">NIT</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Correo Facturación</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Estado</th>
+                            <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Acción</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Documento Adjunto</th>
                           </tr>
                         </thead>
@@ -3737,6 +4033,15 @@ export default function Reportes() {
                                   <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getEstadoColor(empresa.estado)}`}>
                                     {empresa.estado || 'Sin estado'}
                                   </span>
+                                </td>
+                                <td className="border border-gray-300 px-4 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => abrirEditarEstado(empresa)}
+                                    className="pa-btn-edit"
+                                  >
+                                    <i className="fas fa-pen" aria-hidden="true"></i> Editar
+                                  </button>
                                 </td>
                                 <td className="border border-gray-300 px-4 py-3 text-center">
                                   {urlDocumento ? (

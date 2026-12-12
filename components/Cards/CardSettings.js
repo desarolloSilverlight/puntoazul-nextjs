@@ -131,7 +131,7 @@ export default function CardSettings({ color, onNew, onEdit }) {
                 onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
               />
               <select
-                className="border p-2 rounded w-1/4"
+                className="border p-2 rounded w-full md:w-64"
                 value={perfilFilter}
                 onChange={e => { setPerfilFilter(e.target.value); setCurrentPage(1); }}
               >

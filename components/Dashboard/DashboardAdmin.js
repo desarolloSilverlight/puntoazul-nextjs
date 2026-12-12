@@ -294,8 +294,8 @@ export default function DashboardAdmin({ tipo }) {
           stats.estadosFormularios.lineaBase.aprobados,
           stats.estadosFormularios.lineaBase.rechazados
         ],
-        backgroundColor: 'rgba(59, 130, 246, 0.8)',
-        borderColor: 'rgba(59, 130, 246, 1)',
+        backgroundColor: 'rgba(28, 159, 212, 0.9)',
+        borderColor: 'rgba(28, 159, 212, 1)',
         borderWidth: 1
       }]),
       ...(tipo === 'F' ? [] : [{
@@ -307,8 +307,8 @@ export default function DashboardAdmin({ tipo }) {
           stats.estadosFormularios.literalB.aprobados,
           stats.estadosFormularios.literalB.rechazados
         ],
-        backgroundColor: 'rgba(16, 185, 129, 0.8)',
-        borderColor: 'rgba(16, 185, 129, 1)',
+        backgroundColor: 'rgba(140, 191, 63, 0.9)',
+        borderColor: 'rgba(140, 191, 63, 1)',
         borderWidth: 1
       }])
     ]
@@ -332,43 +332,31 @@ export default function DashboardAdmin({ tipo }) {
   const usuariosA = stats.usuariosRegistrados.asociados;
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen">
-      {/* Card principal que contiene todo el dashboard */}
-      <div className="bg-white rounded-lg shadow-lg">
-        {/* Header del Dashboard */}
-        <div className="p-8 border-b border-gray-200">
-          <h1 className="text-3xl font-bold text-gray-800 mb-3">Dashboard Administrativo</h1>
-          <p className="text-gray-600 text-lg">Panel de control y métricas del sistema Punto Azul</p>
-
-          <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="w-full md:max-w-xs">
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Año de análisis</label>
-              <select
-                className="w-full border border-gray-300 rounded p-2 bg-white"
-                value={selectedYear}
-                onChange={(e) => setSelectedYear(e.target.value)}
-                disabled={!availableYears.length}
-              >
-                <option value="">Seleccione año...</option>
-                {availableYears.map((year) => (
-                  <option key={year} value={year}>
-                    {year}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="text-sm font-medium text-blueGray-600">
-              {selectedYear
-                ? `Mostrando métricas del año ${selectedYear}`
-                : "No hay años disponibles para mostrar métricas"}
-            </div>
-          </div>
+    <div>
+      <div className="pa-page-head">
+        <div>
+          <h1 className="pa-title">Dashboard Administrativo</h1>
+          <p className="pa-subtitle">Panel de control y métricas del sistema Punto Azul</p>
         </div>
+        <label className="pa-filter">
+          Año de análisis
+          <select
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(e.target.value)}
+            disabled={!availableYears.length}
+          >
+            <option value="">Seleccione año...</option>
+            {availableYears.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
 
-        <div className="p-8">
-          {/* Métricas Principales */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      {/* Métricas Principales */}
+      <div className="pa-grid pa-grid--stats">
             <StatsCard
               title="Total Usuarios"
               value={stats.usuariosRegistrados.total}
@@ -400,106 +388,45 @@ export default function DashboardAdmin({ tipo }) {
                   ? `A: ${safePercent(finalizadosB, usuariosA)}%`
                   : tipo === 'F'
                     ? `V: ${safePercent(finalizadosLB, usuariosV)}%`
-                    : `V: ${safePercent(finalizadosLB, usuariosV)}% | A: ${safePercent(finalizadosB, usuariosA)}%`
+                    : (
+                      <span className="pa-stat__pair">
+                        <span><small>V</small> {safePercent(finalizadosLB, usuariosV)}%</span>
+                        <span><small>A</small> {safePercent(finalizadosB, usuariosA)}%</span>
+                      </span>
+                    )
               }
               subtitle="% Finalizados por tipo"
               icon="fas fa-percentage"
               color="purple"
             />
-          </div>
-
-          {/* Estados de Formularios */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-            {tipo !== 'B' && (
-            <FormStatusCard
-              title="Formularios Línea Base (Vinculados)"
-              states={stats.estadosFormularios.lineaBase}
-              totalUsers={stats.usuariosRegistrados.vinculados}
-              type="lineaBase"
-            />)}
-            
-            {tipo !== 'F' && (
-            <FormStatusCard
-              title="Formularios Literal B (Asociados)"
-              states={stats.estadosFormularios.literalB}
-              totalUsers={stats.usuariosRegistrados.asociados}
-              type="literalB"
-            />)}
-          </div>
-
-          {/* Gráfico de Estados */}
-          <div className="mb-10">
-            <ChartCard
-              title={`Distribución de Estados por Tipo de Formulario${selectedYear ? ` - Año ${selectedYear}` : ""}`}
-              chartData={chartData}
-              chartType="bar"
-            />
-          </div>
-
-          {/* Información Adicional */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Progreso Anual */}
-            {/* <div className="bg-gray-50 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-6">Progreso Comparativo</h3>
-              <div className="space-y-5">
-                {stats.progresoPorAno.map((year) => (
-                  <div key={year.year} className="flex items-center justify-between">
-                    <span className="text-gray-600 font-medium">{year.year}</span>
-                    <div className="flex items-center space-x-4">
-                      <div className="w-40 bg-gray-200 rounded-full h-4">
-                        <div 
-                          className="bg-lightBlue-600 h-4 rounded-full transition-all duration-500"
-                          style={{ width: `${(year.completados / year.total) * 100}%` }}
-                        ></div>
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 min-w-[60px]">
-                        {year.completados}/{year.total}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div> */}
-
-            {/* Resumen de Estados */}
-            {/* <div className="bg-gray-50 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-6">Resumen General</h3>
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 font-medium">Sin Iniciar</span>
-                  <span className="bg-gray-200 text-gray-800 px-4 py-2 rounded-full text-sm font-semibold">
-                    {stats.usuariosRegistrados.total - 
-                     (stats.estadosFormularios.lineaBase.iniciados + stats.estadosFormularios.lineaBase.guardados + 
-                      stats.estadosFormularios.lineaBase.pendientes + stats.estadosFormularios.lineaBase.aprobados + 
-                      stats.estadosFormularios.lineaBase.rechazados + stats.estadosFormularios.literalB.iniciados + 
-                      stats.estadosFormularios.literalB.guardados + stats.estadosFormularios.literalB.pendientes + 
-                      stats.estadosFormularios.literalB.aprobados + stats.estadosFormularios.literalB.rechazados)}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 font-medium">En Progreso</span>
-                  <span className="bg-blue-100 text-blue-800 px-4 py-2 rounded-full text-sm font-semibold">
-                    {stats.estadosFormularios.lineaBase.iniciados + stats.estadosFormularios.lineaBase.guardados + 
-                     stats.estadosFormularios.literalB.iniciados + stats.estadosFormularios.literalB.guardados}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 font-medium">Completados</span>
-                  <span className="bg-green-100 text-green-800 px-4 py-2 rounded-full text-sm font-semibold">
-                    {stats.estadosFormularios.lineaBase.aprobados + stats.estadosFormularios.literalB.aprobados}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600 font-medium">Pendientes Validación</span>
-                  <span className="bg-orange-100 text-orange-800 px-4 py-2 rounded-full text-sm font-semibold">
-                    {stats.pendientesValidacion}
-                  </span>
-                </div>
-              </div>
-            </div> */}
-          </div>
-        </div>
       </div>
+
+      {/* Estados de Formularios */}
+      <div className="pa-grid pa-grid--two">
+        {tipo !== 'B' && (
+          <FormStatusCard
+            title="Formularios Línea Base (Vinculados)"
+            states={stats.estadosFormularios.lineaBase}
+            totalUsers={stats.usuariosRegistrados.vinculados}
+            type="lineaBase"
+          />
+        )}
+        {tipo !== 'F' && (
+          <FormStatusCard
+            title="Formularios Literal B (Asociados)"
+            states={stats.estadosFormularios.literalB}
+            totalUsers={stats.usuariosRegistrados.asociados}
+            type="literalB"
+          />
+        )}
+      </div>
+
+      {/* Gráfico de Estados */}
+      <ChartCard
+        title={`Distribución de Estados por Tipo de Formulario${selectedYear ? ` - Año ${selectedYear}` : ""}`}
+        chartData={chartData}
+        chartType="bar"
+      />
     </div>
   );
 }

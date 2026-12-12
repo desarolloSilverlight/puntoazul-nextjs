@@ -6,15 +6,15 @@ export default function FooterSmall(props) {
       <footer
         className={
           (props.absolute
-            ? "absolute w-full bottom-0 bg-blueGray-800"
+            ? "absolute w-full bottom-0 pa-auth-footer"
             : "relative") + " pb-6"
         }
       >
         <div className="container mx-auto px-4">
-          <hr className="mb-6 border-b-1 border-blueGray-600" />
+          <hr className="mb-6 pa-auth-footer__line" />
           <div className="flex flex-wrap items-center md:justify-between justify-center">
             <div className="w-full md:w-12/12 px-4">
-              <div className="text-sm text-blueGray-500 font-semibold py-1 text-center md:text-center">
+              <div className="text-sm font-semibold py-1 pa-auth-footer__text text-center md:text-center">
                 Copyright © {new Date().getFullYear()}{" "}
               </div>
             </div>

@@ -146,8 +146,15 @@ export default function EnviarCorreos() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto mt-8 p-6 bg-white rounded shadow">
-      <h2 className="text-2xl font-bold mb-6">Enviar Formulario</h2>
+    <div>
+      <div className="pa-page-head">
+        <div>
+          <h1 className="pa-title">Enviar Formulario</h1>
+          <p className="pa-subtitle">Elige los destinatarios, ajusta el mensaje y envíalo</p>
+        </div>
+      </div>
+      <div className="pa-mail">
+      <div className="pa-card">
       <div className="mb-4">
         <label className="block font-semibold mb-2">Tipo de formulario:</label>
         <select
@@ -169,7 +176,7 @@ export default function EnviarCorreos() {
               <input
                 type="text"
                 placeholder="Buscar por nombre o email..."
-                className="border p-2 rounded flex-1 text-sm"
+                className="border p-2 rounded w-full text-sm"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
               />
@@ -181,9 +188,9 @@ export default function EnviarCorreos() {
                 >Limpiar</button>
               )}
             </div>
-            <div className="border rounded p-2 overflow-y-auto max-h-[400px]" style={{ maxHeight: "400px" }}>
-              <div className="mb-2 flex items-center justify-between">
-                <label className="text-sm">
+            <div className="pa-recipients">
+              <div className="pa-recipients__head">
+                <label className="pa-recipient">
                   <input
                     type="checkbox"
                     onChange={handleSelectTodos}
@@ -191,31 +198,35 @@ export default function EnviarCorreos() {
                       usuariosFiltrados.length > 0 &&
                       usuariosFiltrados.every(u => seleccionados.includes(u.idUsuario))
                     }
-                  /> {busqueda ? "Seleccionar visibles" : "Seleccionar todos"}
+                  />
+                  <span>{busqueda ? "Seleccionar visibles" : "Seleccionar todos"}</span>
                 </label>
                 <span className="text-xs text-gray-500">
                   {usuariosFiltrados.length} / {usuarios.length} mostrados
                 </span>
               </div>
               {usuariosFiltrados.map(u => (
-                <div key={u.idUsuario} className="flex items-center mb-1">
+                <label key={u.idUsuario} className="pa-recipient">
                   <input
                     type="checkbox"
                     checked={seleccionados.includes(u.idUsuario)}
                     onChange={() => handleSelectUsuario(u.idUsuario)}
                   />
-                  <span className="ml-2 text-sm truncate" title={`${u.nombre} (${u.email})`}>
-                    {u.nombre} ({u.email})
+                  <span className="pa-recipient__text" title={`${u.nombre} (${u.email})`}>
+                    <span className="pa-recipient__name">{u.nombre}</span>
+                    <span className="pa-recipient__mail">{u.email}</span>
                   </span>
-                </div>
+                </label>
               ))}
               {usuariosFiltrados.length === 0 && (
-                <div className="text-gray-500 text-sm">Sin resultados para "{busqueda}".</div>
+                <div className="p-3 text-gray-500 text-sm">Sin resultados para "{busqueda}".</div>
               )}
             </div>
           </>
         )}
       </div>
+      </div>
+      <div className="pa-card">
       <div className="mb-4">
         <label className="block font-semibold mb-2">Asunto:</label>
         <input
@@ -228,13 +239,13 @@ export default function EnviarCorreos() {
       <div className="mb-4">
         <label className="block font-semibold mb-2">Cuerpo del correo:</label>
         <textarea
-          className="border p-2 rounded w-full min-h-[120px]"
+          className="border p-2 rounded w-full pa-mail__body"
           value={cuerpo}
           onChange={e => setCuerpo(e.target.value)}
         />
         <p className="text-xs text-gray-500 mt-1">Variables disponibles: {"{NOMBRE}"}, {"{EMAIL}"}, {"{LINK}"}, {"{LINK_PRIMER_ACCESO}"}, {"{FORMULARIO}"}</p>
       </div>
-      <div className="mb-4 border rounded p-3 bg-gray-50">
+      <div className="mb-4 pa-preview">
         <div className="font-semibold mb-1">Vista previa</div>
         {(() => {
           const ejemplo = { nombre: "Nombre Ejemplo", email: "correo@ejemplo.com", contraseña: "123456" };
@@ -251,12 +262,16 @@ export default function EnviarCorreos() {
         <div className={`mb-4 text-sm ${mensaje.includes("correctamente") ? "text-green-600" : "text-red-600"}`}>{mensaje}</div>
       )}
       <button
-        className={`bg-lightBlue-600 text-white px-6 py-2 rounded font-semibold ${enviando ? "opacity-50 cursor-not-allowed" : "hover:bg-lightBlue-700"}`}
+        className="pa-btn w-full"
         onClick={handleEnviar}
         disabled={enviando}
       >
+        <i className="fas fa-paper-plane"></i>
         {enviando ? "Enviando..." : "Enviar"}
+        {!enviando && seleccionados.length > 0 && ` (${seleccionados.length})`}
       </button>
+      </div>
+      </div>
     </div>
   );
 }

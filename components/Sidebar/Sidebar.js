@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import Image from "next/image";
 import { API_BASE_URL } from "../../utils/config";
 
-export default function Sidebar({ open = false, onClose }) {
+export default function Sidebar({ open = false, collapsed = false, onClose }) {
   const [permisos, setPermisos] = useState([]); // Estado para almacenar los permisos del usuario
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -12,11 +12,11 @@ export default function Sidebar({ open = false, onClose }) {
 
   // Lista de accesos totales disponibles en el frontend
   const ACCESOS_DISPONIBLES = [
-    { nombre: "Formulario Linea Base", ruta: "/admin/literalf", icono: "fas fa-clipboard-list" },
-    { nombre: "Formulario Literal B", ruta: "/admin/literalb", icono: "fas fa-clipboard-list" },
+    { nombre: "Formulario Linea Base", ruta: "/admin/literalf", icono: "fas fa-chart-line" },
+    { nombre: "Formulario Literal B", ruta: "/admin/literalb", icono: "fas fa-file-alt" },
     { nombre: "Enviar Formulario", ruta: "/admin/correos", icono: "fas fa-envelope" },
-    { nombre: "Validar Linea Base", ruta: "/admin/validarf", icono: "fas fa-clipboard-list" },
-    { nombre: "Validar Literal B", ruta: "/admin/validarb", icono: "fas fa-clipboard-list" },
+    { nombre: "Validar Linea Base", ruta: "/admin/validarf", icono: "fas fa-clipboard-check" },
+    { nombre: "Validar Literal B", ruta: "/admin/validarb", icono: "fas fa-check-double" },
     { nombre: "Reportes", ruta: "/admin/reportes", icono: "fas fa-table" },
     { nombre: "Usuarios", ruta: "/admin/usuarios", icono: "fas fa-user-circle" },
     { nombre: "Perfiles", ruta: "/admin/perfiles", icono: "fas fa-user-tie" },
@@ -83,14 +83,17 @@ export default function Sidebar({ open = false, onClose }) {
     }
   };
 
-  const accesosVisibles = ACCESOS_DISPONIBLES.filter((acceso) => permisos.includes(acceso.nombre));
+  const accesosVisibles = [
+    { nombre: "Inicio", ruta: "/admin/dashboard", icono: "fas fa-home" },
+    ...ACCESOS_DISPONIBLES.filter((acceso) => permisos.includes(acceso.nombre)),
+  ];
 
   return (
     <>
       {/* Fondo oscuro detrás del menú (solo móvil) */}
       <div className={`pa-overlay ${open ? "is-open" : ""}`} onClick={onClose} aria-hidden="true" />
 
-      <nav className={`pa-sidebar bg-lightBlue-100 ${open ? "is-open" : ""}`} aria-label="Menú principal">
+      <nav className={`pa-sidebar ${open ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`} aria-label="Menú principal">
         {/* Brand */}
         <div className="pa-sidebar__brand">
           <Link href="/admin/dashboard">
@@ -108,6 +111,7 @@ export default function Sidebar({ open = false, onClose }) {
         </div>
 
         {/* Navigation */}
+        <p className="pa-sidebar__label">Menú</p>
         <ul className="pa-menu">
           {loading && [0, 1, 2, 3, 4, 5].map((i) => <li key={i} className="pa-menu__skeleton" aria-hidden="true" />)}
           {!loading && error && (
@@ -131,7 +135,7 @@ export default function Sidebar({ open = false, onClose }) {
         {/* Logout */}
         <div className="pa-sidebar__footer">
           <button type="button" onClick={handleLogout} className="pa-menu__item">
-            <i className="fas fa-circle-notch"></i>
+            <i className="fas fa-sign-out-alt"></i>
             <span>Cerrar Sesión</span>
           </button>
         </div>

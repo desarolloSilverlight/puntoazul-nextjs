@@ -96,13 +96,13 @@ export default function MiPerfil() {
   };
 
   return (
-    <div className="px-4 md:px-10 mx-auto w-full pt-24">
-      <div className="relative flex flex-col min-w-0 break-words w-full mb-6 shadow-lg rounded bg-white">
-        <div className="rounded-t mb-0 px-4 py-3 border-0 flex items-center justify-between">
-          <h3 className="font-semibold text-lg text-blueGray-700">Mi perfil</h3>
+    <div className="mx-auto w-full">
+      <div className="pa-card mb-6">
+        <div className="pa-card__head">
+          <h3 className="pa-card__title">Mi perfil</h3>
           {saving && <span className="text-xs text-blueGray-400 animate-pulse">Guardando...</span>}
         </div>
-        <div className="block w-full p-6">
+        <div className="block w-full">
           {loading ? (
             <p className="text-center py-6">Cargando...</p>
           ) : error ? (
@@ -143,7 +143,7 @@ export default function MiPerfil() {
                 </div>
                 <div className="flex flex-col">
                   <label className="text-xs font-semibold mb-1" htmlFor="password">Nueva contraseña <span className="font-normal text-blueGray-400">(dejar en blanco si no desea cambiarla)</span></label>
-                  <div className="flex items-stretch gap-2">
+                  <div className="pa-password flex items-stretch gap-2">
                     <input
                       id="password"
                       name="password"
@@ -172,11 +172,11 @@ export default function MiPerfil() {
               {mensaje && (
                 <div className={`text-sm ${mensaje.includes("correctamente") ? "text-green-600" : "text-red-600"}`}>{mensaje}</div>
               )}
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-4">
                 <button
                   type="submit"
                   disabled={saving}
-                  className={`px-6 py-2 rounded font-semibold text-white bg-lightBlue-600 hover:bg-lightBlue-700 transition ${saving ? "opacity-60 cursor-not-allowed" : ""}`}
+                  className="pa-btn"
                 >Guardar cambios</button>
               </div>
               <div className="text-xs text-blueGray-400 pt-2">

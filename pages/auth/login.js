@@ -177,7 +177,7 @@ export default function Login() {
                   </div>
                 </div>
 
-                <div className="text-right -mt-2 mb-4">
+                <div className="text-right mt-3 mb-5">
                   <button
                     type="button"
                     onClick={() => { setShowForgot(true); setForgotEmail(""); setForgotErr(""); setForgotMsg(""); }}
@@ -187,10 +187,10 @@ export default function Login() {
                   </button>
                 </div>
 
-                <div className="text-center mt-6">
+                <div className="text-center mt-2">
                   <button
                     type="submit"
-                    className="bg-blueGray-800 text-white active:bg-blueGray-600 text-sm font-bold uppercase px-6 py-3 rounded shadow hover:shadow-lg outline-none focus:outline-none w-full ease-linear transition-all duration-150"
+                    className="pa-auth-btn text-sm font-bold uppercase px-6 py-3 w-full"
                   >
                     Iniciar Sesión
                   </button>

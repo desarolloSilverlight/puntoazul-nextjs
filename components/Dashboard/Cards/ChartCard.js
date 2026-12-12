@@ -69,15 +69,12 @@ export default function ChartCard({ title, chartData, chartType, height = 300 })
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-300">
-      <div className="p-6 border-b border-gray-200">
-        <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
+    <div className="pa-card">
+      <div className="pa-card__head">
+        <h3 className="pa-card__title">{title}</h3>
       </div>
-      
-      <div className="p-6">
-        <div style={{ height: `${height}px` }}>
-          {renderChart()}
-        </div>
+      <div style={{ height: `${height}px`, position: "relative" }}>
+        {renderChart()}
       </div>
     </div>
   );

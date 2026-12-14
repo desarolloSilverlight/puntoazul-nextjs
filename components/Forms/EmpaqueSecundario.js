@@ -881,7 +881,7 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
         <div className="mt-3 flex items-center gap-3">
           <label className="text-sm text-gray-600">Filas por página:</label>
           <select
-            className="border px-2 py-1 rounded"
+            className="border px-2 py-1 rounded pa-pagesize"
             value={pageSize}
             onChange={e => { setPageSize(parseInt(e.target.value)); setCurrentPage(1); }}
           >

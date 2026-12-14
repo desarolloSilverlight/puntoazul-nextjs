@@ -643,3 +643,22 @@ textarea.p-2.w-full:disabled {
 .pa-auth-footer { background: rgba(10, 58, 82, 0.92); }
 .pa-auth-footer__line { margin-bottom: 1.5rem; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.15); }
 .pa-auth-footer__text { color: rgba(255, 255, 255, 0.75); }
+
+/* Selector "Filas por página": el número no debe quedar bajo la flecha */
+select.pa-pagesize {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 4.5rem;
+  padding: 0.4rem 2rem 0.4rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  color: #334155;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+select.pa-pagesize:focus { outline: none; border-color: #0284c7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18); }

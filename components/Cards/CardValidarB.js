@@ -582,6 +582,82 @@ Equipo Punto Azul`);
     setShowEmailModal(true);
   };
 
+  // Genera un Excel (Razón Social, NIT, Titular de registro) con los titulares de los productos
+  const handleGenerarReporteTitulares = async () => {
+    try {
+      const info = productos[0]?.idInformacionB || {};
+      const nombre = informacionB?.nombre || info.nombre || "";
+      const nit = informacionB?.nit || info.nit || "";
+
+      const vistos = new Set();
+      const titulares = [];
+      productos.forEach((p) => {
+        const t = String(p.razonSocial ?? p.titularRegistro ?? "").trim();
+        const clave = t.toLowerCase();
+        if (t && !vistos.has(clave)) {
+          vistos.add(clave);
+          titulares.push(t);
+        }
+      });
+
+      if (titulares.length === 0) {
+        alert("No hay titulares de registro para generar el reporte.");
+        return;
+      }
+
+      const ExcelJS = (await import("exceljs")).default;
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet("Titulares", { views: [{ state: "frozen", ySplit: 1 }] });
+      ws.columns = [
+        { header: "Nombre o Razón Social", key: "nombre", width: 38 },
+        { header: "NIT", key: "nit", width: 18 },
+        { header: "Titular de Registro", key: "titular", width: 45 },
+      ];
+
+      const borde = { style: "thin", color: { argb: "FFD0D7DE" } };
+      const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+
+      const head = ws.getRow(1);
+      head.height = 26;
+      head.eachCell((c) => {
+        c.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A3A52" } };
+        c.alignment = { vertical: "middle", horizontal: "center" };
+        c.border = bordes;
+      });
+
+      titulares.forEach((t, i) => {
+        const row = ws.addRow({ nombre, nit: String(nit), titular: t });
+        row.height = 20;
+        row.eachCell((c) => {
+          c.alignment = { vertical: "middle", horizontal: "left" };
+          c.border = bordes;
+          if (i % 2 === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F7FB" } };
+        });
+        row.getCell(2).numFmt = "@";
+      });
+
+      ws.autoFilter = { from: "A1", to: "C1" };
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const limpio = String(nombre).replace(/[\\/:*?"<>|]/g, "").trim() || "Cliente";
+      a.href = url;
+      a.download = `Reporte Titulares - ${limpio}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error("Error generando reporte de titulares:", error);
+      alert("No se pudo generar el reporte de titulares.");
+    }
+  };
+
   // Función para enviar el correo
   const handleEnviarEmail = async () => {
     console.log(productos[0])
@@ -690,6 +766,8 @@ Equipo Punto Azul`);
             <th colSpan={3} rowSpan={2} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Grupo</th>
             <th colSpan={1} rowSpan={4} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Conformidad según literal</th>
             <th colSpan={1} rowSpan={4} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Tendencia de comportamiento</th>
+            <th colSpan={1} rowSpan={4} style={{ minWidth: 200 }} className="px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Tipo de Asociado</th>
+            <th colSpan={1} rowSpan={4} style={{ minWidth: 380 }} className="px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Observación</th>
           </tr>
           <tr className="bg-gray-200">
             <th colSpan={4} rowSpan={1} className="min-w-[160px] px-3 py-0.5 text-xs leading-snug whitespace-normal text-center font-semibold bg-gray-100 border border-gray-300 rounded-sm">Comercial</th>
@@ -792,6 +870,12 @@ Equipo Punto Azul`);
             <td className="min-w-[100px] p-1 border border-gray-300">
               <input className="border p-1 w-fit" type="text" value={tendencia} readOnly />
             </td>
+            <td style={{ minWidth: 200 }} className="p-1 border border-gray-300">
+              <input className="border p-1 w-full" type="text" value={informacionB?.tipoAsociado || productos[0]?.idInformacionB?.tipoAsociado || ""} placeholder="Sin dato" readOnly />
+            </td>
+            <td style={{ minWidth: 380 }} className="p-1 border border-gray-300">
+              <textarea className="border p-2 w-full text-sm font-normal text-left bg-white" style={{ minHeight: 96, resize: "vertical" }} value={informacionB?.observacion || productos[0]?.idInformacionB?.observacion || ""} placeholder="Sin observación" readOnly />
+            </td>
           </tr>
         </tbody>
       </table>
@@ -890,6 +974,12 @@ Equipo Punto Azul`);
               onClick={handleRechazarForma}
             >
               Rechazar Forma
+            </button>
+            <button
+              className="bg-blueGray-800 hover:bg-blueGray-600 text-white px-4 py-2 rounded font-medium border border-blueGray-800"
+              onClick={handleGenerarReporteTitulares}
+            >
+              Genera Reporte Titulares
             </button>
           </div>
           <div className="flex gap-2">

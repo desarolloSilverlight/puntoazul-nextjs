@@ -68,7 +68,6 @@ export default function FormularioF() {
       </div>
     );
   }
-  console.log("Estado del formulario:", estadoInformacionF);
 
   // Función para verificar si una pestaña está disponible
   const isTabAvailable = (tab) => {
@@ -145,7 +144,6 @@ export default function FormularioF() {
       // Obtener información completa para extraer correo y detalles
       const infoResp = await fetch(`${API_BASE_URL}/informacion-f/getInformacion/${idInformacionF}`);
       if (!infoResp.ok) {
-        console.warn("No se pudo obtener información del vinculado para correo (F)");
         return; // No bloquear el flujo si falla
       }
       const info = await infoResp.json();
@@ -188,10 +186,8 @@ export default function FormularioF() {
         body: JSON.stringify({ mensajes, enviarComoHtml: true, incluirPasswordPlano: false })
       });
       if (!resp.ok) {
-        console.warn("Fallo al enviar correos de notificación de Pendiente (F)");
       }
     } catch (e) {
-      console.warn("Error enviando correos de notificación (F):", e);
     }
   };
 

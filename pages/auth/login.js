@@ -38,7 +38,6 @@ export default function Login() {
       });
 
       const loginData = await loginResponse.json();
-      console.log(loginData);
 
       if (!loginResponse.ok) {
         throw new Error(loginData.message || "Error al iniciar sesión");
@@ -103,7 +102,6 @@ export default function Login() {
           });
         } catch (e) {
           // No bloquear por fallo de envío desde FE (puede que el backend ya lo haya enviado)
-          console.warn("Fallo al enviar correo de reset desde FE:", e?.message || e);
         }
       }
       setForgotMsg("Si existe un usuario activo con ese correo, se envió un enlace para restablecer la contraseña.");

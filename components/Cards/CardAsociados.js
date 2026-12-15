@@ -55,7 +55,6 @@ export default function CardAsociados({ color }) {
               idInformacionB: data.idInformacionB || null,
             };
           } catch (e) {
-            console.warn("No se pudo obtener estado para usuario", a.idUsuario, e);
             return { idUsuario: a.idUsuario, estado: null, idInformacionB: null };
           }
         })

@@ -56,13 +56,10 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
   // Modal de tratamiento de datos - Solo aparece cuando el estado es "Iniciado"
   useEffect(() => {
-    console.log("Estado actual en InformacionB.js:", estado);
     // Solo mostrar el modal cuando el estado es "Iniciado"
     if (estado === "Iniciado") {
-      console.log("Mostrando modal de tratamiento (InformacionB.js)");
       setConsentOpen(true);
     } else {
-      console.log("Ocultando modal de tratamiento (InformacionB.js)");
       setConsentOpen(false);
     }
     setConsentLoading(false);
@@ -181,12 +178,10 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         
         // Si está en modo readonly y tiene propIdInformacionB, usar datos del cliente específico
         if (readonly && propIdInformacionB) {
-          console.log("Modo validación: cargando datos del cliente con idInformacionB:", propIdInformacionB);
           url = `${API_BASE_URL}/informacion-b/getInformacion/${propIdInformacionB}`;
         } else {
           // Modo normal: usar datos del usuario logueado
           const idUsuario = propIdUsuario || localStorage.getItem("id");
-          console.log("Modo normal: cargando datos del usuario con idUsuario:", idUsuario);
           url = `${API_BASE_URL}/informacion-b/getByIdUsuario/${idUsuario}`;
         }
         
@@ -197,14 +192,12 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron datos para este usuario/ID.");
             return; // Si no hay datos, no hacemos nada
           }
           throw new Error(`Error ${response.status}: ${response.statusText}`);
         }
 
         const data = await response.json();
-        console.log("Datos obtenidos:", data);
         
     if (!readonly) {
       localStorage.setItem("idInformacionB", data.idInformacionB);
@@ -294,7 +287,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
     if (!isConfirmed) {
       return; // Si el usuario cancela, no se ejecuta la lógica de guardar
     }
-    console.log("Datos del formulario a enviar:", updatedFormData);
 
     try {
       // Verificar si el usuario ya tiene datos guardados
@@ -316,7 +308,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         }
 
         const result = await response.json();
-        console.log("Formulario actualizado:", result);
         alert("Formulario actualizado correctamente.");
         // Actualizar estado a "Guardado"
         localStorage.setItem("estadoInformacionB", "Guardado");
@@ -341,7 +332,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         }
 
         const result = await response.json();
-        console.log("Formulario creado:", result);
         alert("Formulario creado correctamente.");
         const newId = result?.data?.idInformacionB || result?.idInformacionB;
         if (newId) {
@@ -353,11 +343,8 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ estado: "Guardado", tendencia: "", motivo: "Guardado inicial" })
             });
-            if (!respEstado.ok) {
-              console.warn("No se pudo establecer estado Guardado en backend tras crear. Continuando...", await respEstado.text());
-            }
+            // Si falla, se continúa: el formulario ya quedó creado
           } catch (e) {
-            console.warn("Fallo al actualizar estado a Guardado tras crear:", e);
           }
         }
         // Actualizar estado local y localStorage a "Guardado"

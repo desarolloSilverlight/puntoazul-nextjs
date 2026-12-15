@@ -81,7 +81,6 @@ export default function Dashboard() {
           setShowChangePass(true);
         }
       } catch (e) {
-        console.warn("No se pudo verificar changePass:", e?.message || e);
       } finally {
         setLoadingUser(false);
       }

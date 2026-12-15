@@ -55,7 +55,6 @@ export default function CardVinculados({ color }) {
               idInformacionF: data.idInformacionF || null,
             };
           } catch (e) {
-            console.warn("No se pudo obtener estado para vinculado", v.idUsuario, e);
             return { idUsuario: v.idUsuario, estado: null, idInformacionF: null };
           }
         })

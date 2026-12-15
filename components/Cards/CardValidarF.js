@@ -51,7 +51,6 @@ export default function CardValidarF({ color, clientes: propsClientes, goBack, f
       }
 
       const data = await response.json();
-      console.log("Clientes obtenidos:", data);
       setClientes(data);
       
       // Si no hay props de clientes, mostrar lista de clientes

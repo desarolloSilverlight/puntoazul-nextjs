@@ -41,7 +41,6 @@ export default function Usuario({ idUsuario, onBack }) {
 
           const data = await response.json();
           const { password: _hashPassword, ...rest } = data; // descartar hash
-          console.log("Datos del usuario:", { ...rest, password: '[omitido]' });
           // Mantener el campo password vacío; si se deja vacío no se modifica
           setUsuario(prev => ({ ...prev, ...rest, password: '' }));
         } catch (err) {

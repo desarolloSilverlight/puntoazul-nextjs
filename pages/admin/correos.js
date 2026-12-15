@@ -53,7 +53,6 @@ export default function EnviarCorreos() {
     fetch(`${API_BASE_URL}/users/perfilUser?nombrePerfil=${perfil}`)
       .then(res => res.json())
         .then(data => {
-          console.log("Usuarios recibidos en correos.js:", data);
           setUsuarios(data);
           setLoading(false);
         })
@@ -123,7 +122,6 @@ export default function EnviarCorreos() {
     try {
       const modulo = tipoFormulario === "linea_base" ? "informacion-f" : "informacion-b";
       const urlEnvio = `${API_BASE_URL}/${modulo}/enviarCorreo`;
-      console.log("Enviando correos a:", urlEnvio);
       const resp = await fetch(urlEnvio, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

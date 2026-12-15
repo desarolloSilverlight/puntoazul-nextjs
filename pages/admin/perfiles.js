@@ -13,7 +13,6 @@ export default function Perfiles() {
 
   // Función para cambiar a la vista de edición
   const handleEdit = (id) => {
-    console.log("Perfil seleccionado en handleEdit:", id); // Verifica el valor de id
     setSelectedPerfilId(id);
     setView("form");
   };

@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // En producción se eliminan los console.log/warn/info/debug; solo se conservan los console.error
+  compiler: {
+    removeConsole: { exclude: ["error"] },
+  },
   async redirects() {
     return [
       {

@@ -11,7 +11,6 @@ export default function PrimerAcceso() {
 
   // Debug: Verificar que la página se está cargando
   React.useEffect(() => {
-    console.log("Página primer-acceso cargada correctamente");
   }, []);
 
   // Verificar email y hacer login automático
@@ -20,8 +19,6 @@ export default function PrimerAcceso() {
     setLoading(true);
     setMensaje("");
 
-    console.log("Iniciando primer acceso con email:", email);
-    console.log("URL del API:", `${API_BASE_URL}/auth/primer-acceso-login`);
 
     try {
       const response = await fetch(`${API_BASE_URL}/auth/primer-acceso-login`, {
@@ -31,11 +28,8 @@ export default function PrimerAcceso() {
         body: JSON.stringify({ email }),
       });
 
-      console.log("Response status:", response.status);
-      console.log("Response ok:", response.ok);
 
       const data = await response.json();
-      console.log("Respuesta del backend:", data); // Debug para ver la respuesta
 
       if (response.ok && data.success) {
         // Guardar datos de sesión igual que en login.js

@@ -62,7 +62,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
   useEffect(() => {
   const fetchProductos = async () => {
       if (!idInformacionF) {
-        console.log("Sin idInformacionF, no se pueden cargar productos");
         return;
       }
       
@@ -75,7 +74,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
         });
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron empaques secundarios para este idInformacionF.");
             setIsLoading(false);
             return;
           }
@@ -377,7 +375,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
           unidades: p.unidades ? String(p.unidades) : '0'
         };
         if (idx === 0) {
-          console.log('[EmpaqueSecundario] Mapeo camelCase aplicado (ejemplo primera fila):', fila);
         }
         return fila;
       });
@@ -386,10 +383,8 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       const resolveServerPacketLimit = () => {
         const stored = parseInt(localStorage.getItem('serverMaxPacketBytes'), 10);
         if (!isNaN(stored) && stored > 0) {
-          console.info('[EmpaqueSecundario] Usando serverMaxPacketBytes de localStorage =', stored);
           return stored;
         }
-        console.warn('[EmpaqueSecundario] Límite por defecto 536870912 bytes (512MB). Si cambió max_allowed_packet ejecute localStorage.setItem("serverMaxPacketBytes", "NUEVO_VALOR") para usar valor personalizado.');
         return 536870912;
       };
       const SERVER_MAX_PACKET_BYTES = resolveServerPacketLimit();
@@ -416,7 +411,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       // Fallback adicional: si una sola fila ya excede el SAFE_TARGET, forzar 1 por chunk
       if (avgBytesPorFila > SAFE_TARGET) {
-        console.warn('[EmpaqueSecundario] Una fila ('+avgBytesPorFila+' bytes) excede SAFE_TARGET='+SAFE_TARGET+' -> forzando micro-chunks de 1 fila');
         rowsPerChunk = 1;
       }
       const prelim = [];
@@ -459,10 +453,8 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       const chunks = refined;
       // Log detallado de tamaños de cada chunk
-      console.log('[EmpaqueSecundario] avgBytesPorFila=', avgBytesPorFila.toFixed(2), 'rowsPerChunkEstimado=', rowsPerChunk, 'chunksPreSplit=', prelim.length, 'chunksFinal=', chunks.length, 'TARGET_MAX_BYTES=', TARGET_MAX_BYTES, 'SERVER_MAX_PACKET_BYTES=', SERVER_MAX_PACKET_BYTES);
       chunks.forEach((c,i)=>{
         const b = new TextEncoder().encode(JSON.stringify(c)).length;
-        console.log(`[EmpaqueSecundario] Chunk ${i+1}/${chunks.length} bytes=${b}`);
       });
       const importId = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
       const totalChunks = chunks.length;
@@ -504,7 +496,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       alert(`Se guardaron ${enviados} registros de Empaque Secundario en ${totalChunks} lote(s).`);
       await fetchToneladasAcumuladas();
       if (SERVER_MAX_PACKET_BYTES === 536870912 && productosSerializados.length > 10000) {
-        console.info("[EmpaqueSecundario] Rendimiento óptimo: Con max_allowed_packet=512MB puede procesar lotes grandes eficientemente.");
       }
     } catch (error) {
       console.error("Error al enviar los empaques secundarios:", error);
@@ -730,7 +721,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
           if (tipoReporte === "totalizado") {
             // Si es totalizado, forzar unidades a 1 y avisar si era diferente
             if (producto.unidades.toString() !== "1") {
-              console.warn(`Fila ${numeroFila}: Las unidades fueron ajustadas a 1 porque el tipo de reporte es totalizado. Valor original: ${producto.unidades}`);
             }
             producto.unidades = "1";
           }

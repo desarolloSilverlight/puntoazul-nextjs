@@ -46,13 +46,11 @@ export default function DashboardVinculado() {
           }
         } else {
           // Para cualquier respuesta no OK, mostrar estado sin_formulario en lugar de error en pantalla
-          console.warn("Consulta formulario línea base no OK:", response.status, response.statusText);
           setEstadoFormulario("sin_formulario");
         }
 
       } catch (err) {
         // En fallos de red o parseo, preferimos mostrar 'sin_formulario' en lugar de error bloqueante
-        console.warn("Fallo consultando formulario línea base:", err);
         setEstadoFormulario("sin_formulario");
         setError(null);
       } finally {

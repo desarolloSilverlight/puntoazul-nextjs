@@ -54,7 +54,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
   useEffect(() => {
     const fetchProductos = async () => {
       if (!idInformacionF) {
-        console.log("Sin idInformacionF, no se pueden cargar productos");
         return;
       }
       
@@ -69,7 +68,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron empaques plásticos para este idInformacionF.");
             setIsLoading(false);
             return;
           }
@@ -78,7 +76,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
 
         setLoadingMessage("Procesando datos...");
         const data = await response.json();
-        console.log("Empaques plásticos obtenidos:", data);
         // Mapear los datos recibidos al formato esperado por el componente
         const productosFormateados = data.map(producto => ({
           id: producto.idEmpaque,
@@ -382,7 +379,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
         unidades: producto.unidades ? String(producto.unidades) : '0'
       };
       if (idx === 0) {
-        console.log('[EmpaquePlastico] Serialización aplicada (ejemplo primera fila):', fila);
       }
       return fila;
     });
@@ -393,10 +389,8 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       const resolveServerPacketLimit = () => {
         const stored = parseInt(localStorage.getItem('serverMaxPacketBytes'), 10);
         if (!isNaN(stored) && stored > 0) {
-          console.info('[EmpaquePlastico] Usando serverMaxPacketBytes de localStorage =', stored);
           return stored;
         }
-        console.warn('[EmpaquePlastico] Usando límite por defecto 536870912 bytes (512MB). Si cambió max_allowed_packet ejecute localStorage.setItem("serverMaxPacketBytes", "NUEVO_VALOR") para usar valor personalizado.');
         return 536870912; // 512MB - mismo valor que EmpaquePrimario
       };
       const SERVER_MAX_PACKET_BYTES = resolveServerPacketLimit();
@@ -426,7 +420,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       // Fallback adicional: si una sola fila ya excede el SAFE_TARGET, forzar 1 por chunk
       if (avgBytesPorFila > SAFE_TARGET) {
-        console.warn('[EmpaquePlastico] Una fila ('+avgBytesPorFila+' bytes) excede SAFE_TARGET='+SAFE_TARGET+' -> forzando micro-chunks de 1 fila');
         rowsPerChunk = 1;
       }
       // Construir chunks preliminares
@@ -470,10 +463,8 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       const chunks = refinedChunks;
       // Log detallado de tamaños de cada chunk
-      console.log('[EmpaquePlastico] avgBytesPorFila=', avgBytesPorFila.toFixed(2), 'rowsPerChunkEstimado=', rowsPerChunk, 'chunksPreSplit=', preliminaryChunks.length, 'chunksFinal=', chunks.length, 'TARGET_MAX_BYTES=', TARGET_MAX_BYTES, 'SERVER_MAX_PACKET_BYTES=', SERVER_MAX_PACKET_BYTES);
       chunks.forEach((c,i)=>{
         const b = new TextEncoder().encode(JSON.stringify(c)).length;
-        console.log(`[EmpaquePlastico] Chunk ${i+1}/${chunks.length} bytes=${b}`);
       });
 
       const importId = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
@@ -516,7 +507,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       alert(`Se guardaron ${enviados} registros de Empaque Plástico en ${totalChunks} lote(s).`);
       await fetchToneladasAcumuladas();
       if (SERVER_MAX_PACKET_BYTES === 536870912 && productosSerializados.length > 10000) {
-        console.info("[EmpaquePlastico] Rendimiento óptimo: Con max_allowed_packet=512MB puede procesar lotes grandes eficientemente.");
       }
     } catch (error) {
       console.error("Error al enviar los empaques plásticos:", error);
@@ -768,7 +758,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
           // 5. Validar unidades según tipoReporte
           if (tipoReporte === "totalizado") {
             if (producto.unidades.toString() !== "1") {
-              console.warn(`Fila ${numeroFila}: Las unidades fueron ajustadas a 1 porque el tipo de reporte es totalizado. Valor original: ${producto.unidades}`);
             }
             producto.unidades = "1";
           }

@@ -70,16 +70,11 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
   const fetchToneladasAcumuladas = async () => {
     try {
       const url = `${API_BASE_URL}/informacion-f/getToneladasAcumuladas/${idInformacionF}`;
-      console.log('getToneladasAcumuladas URL:', url, 'idInformacionF:', idInformacionF);
       const response = await fetch(url);
-      console.log('getToneladasAcumuladas status:', response.status);
       const rawBody = await response.clone().text();
-      console.log('getToneladasAcumuladas raw body:', rawBody);
       if (!response.ok) throw new Error("No se pudo obtener toneladas acumuladas");
       const data = await response.json();
-      console.log('getToneladasAcumuladas parsed data:', data);
       const valor = Number(data.toneladas) || 0;
-      console.log('getToneladasAcumuladas valor a setear:', valor);
       setToneladasAcumuladasGlobal(valor);
     } catch (err) {
       console.error('getToneladasAcumuladas error:', err);
@@ -90,7 +85,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
   useEffect(() => {
     const fetchProductos = async () => {
       if (!idInformacionF) {
-        console.log("Sin idInformacionF, no se pueden cargar productos");
         return;
       }
       
@@ -103,7 +97,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
         });
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron empaques primarios para este idInformacion.");
             setIsLoading(false);
             return;
           }
@@ -383,7 +376,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
           unidades: p.unidades ? String(p.unidades) : '0'
         };
         if (idx === 0) {
-          console.log('[EmpaquePrimario] Mapeo camelCase aplicado (ejemplo primera fila):', fila);
         }
         return fila;
       });
@@ -417,7 +409,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       // Fallback adicional: si una sola fila ya excede el SAFE_TARGET, forzar 1 por chunk.
       if (avgBytesPorFila > SAFE_TARGET) {
-        console.warn('[EmpaquePrimario] Una fila ('+avgBytesPorFila+' bytes) excede SAFE_TARGET='+SAFE_TARGET+' -> forzando micro-chunks de 1 fila');
         rowsPerChunk = 1;
       }
       const preliminaryChunks = [];
@@ -460,10 +451,8 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
       }
       const chunks = refinedChunks;
       // Log detallado de tamaños de cada chunk
-  console.log('[EmpaquePrimario] avgBytesPorFila=', avgBytesPorFila.toFixed(2), 'rowsPerChunkEstimado=', rowsPerChunk, 'chunksPreSplit=', preliminaryChunks.length, 'chunksFinal=', chunks.length, 'TARGET_MAX_BYTES=', TARGET_MAX_BYTES, 'SERVER_MAX_PACKET_BYTES=', SERVER_MAX_PACKET_BYTES);
       chunks.forEach((c, i) => {
         const size = new TextEncoder().encode(JSON.stringify(c)).length;
-        console.log(`[EmpaquePrimario] Chunk ${i+1}/${chunks.length} bytes=${size}`);
       });
       const importId = `${Date.now()}_${Math.random().toString(36).slice(2,8)}`;
       const totalChunks = chunks.length;
@@ -767,7 +756,6 @@ export default function FormularioAfiliado({ color, readonly = false, idInformac
           if (tipoReporte === "totalizado") {
             // Si es totalizado, forzar unidades a 1 y avisar si era diferente
             if (producto.unidades.toString() !== "1") {
-              console.warn(`Fila ${numeroFila}: Las unidades fueron ajustadas a 1 porque el tipo de reporte es totalizado. Valor original: ${producto.unidades}`);
             }
             producto.unidades = "1";
           } else {

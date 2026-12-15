@@ -70,7 +70,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron productos para este idInformacionB.");
             setIsLoading(false);
             return; // Si no hay productos, no hacemos nada
           }
@@ -79,7 +78,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
         setLoadingMessage("Procesando datos...");
         const data = await response.json();
-        console.log("Productos obtenidos:", data);
         setProductos(data); // Guardar los productos en el estado
         setCurrentPage(1);
         setLoadingMessage(`${data.length} productos cargados correctamente`);
@@ -295,10 +293,8 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
       const resolveServerPacketLimit = () => {
         const stored = parseInt(localStorage.getItem('serverMaxPacketBytes'), 10);
         if (!isNaN(stored) && stored > 0) {
-          console.info('[ProductosB] Usando serverMaxPacketBytes de localStorage =', stored);
           return stored;
         }
-        console.warn('[ProductosB] Usando límite por defecto 536870912 bytes (512MB). Si cambió max_allowed_packet ejecute localStorage.setItem("serverMaxPacketBytes", "NUEVO_VALOR") para usar valor personalizado.');
         return 536870912;
       };
       const SERVER_MAX_PACKET_BYTES = resolveServerPacketLimit();
@@ -325,7 +321,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         }
       }
       if (avgBytesPerRow > SAFE_TARGET) {
-        console.warn('[ProductosB] Una fila (' + avgBytesPerRow + ' bytes) excede SAFE_TARGET=' + SAFE_TARGET + ' -> forzando 1 por chunk');
         rowsPerChunk = 1;
       }
       // Chunks preliminares
@@ -362,10 +357,8 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
         }
       }
       const chunks = refined;
-      console.log('[ProductosB] avgBytesPerRow=', avgBytesPerRow.toFixed(2), 'rowsPerChunk=', rowsPerChunk, 'prelim=', prelim.length, 'final=', chunks.length, 'TARGET_MAX_BYTES=', TARGET_MAX_BYTES, 'SERVER_MAX_PACKET_BYTES=', SERVER_MAX_PACKET_BYTES);
       chunks.forEach((c,i)=>{
         const b = new TextEncoder().encode(JSON.stringify(c)).length;
-        console.log(`[ProductosB] Chunk ${i+1}/${chunks.length} bytes=${b}`);
       });
       const importId = `${idInformacionB || 'no-id'}-${Date.now()}`;
       const totalChunks = chunks.length;
@@ -403,7 +396,6 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
 
       alert(`Se guardaron ${payload.length} registros de Productos (Literal B) en ${totalChunks} lote(s).`);
       if (SERVER_MAX_PACKET_BYTES === 536870912 && payload.length > 10000) {
-        console.info("[ProductosB] Rendimiento óptimo: Con max_allowed_packet=512MB puede procesar lotes grandes eficientemente.");
       }
     } catch (error) {
       console.error('Error al enviar los productos:', error);

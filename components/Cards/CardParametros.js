@@ -21,7 +21,6 @@ export default function CardParametros({ color, onNew, onEdit }) {
       }
 
       const data = await response.json();
-      console.log(data);
       setParametros(data); // Asignar los usuarios al estado
     } catch (err) {
       setError(err.message); // Manejar errores

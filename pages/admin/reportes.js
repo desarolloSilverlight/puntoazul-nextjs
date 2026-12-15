@@ -29,6 +29,7 @@ export default function Reportes() {
   const [reporte, setReporte] = useState("");
   const [cliente, setCliente] = useState("");
   const [ano, setAno] = useState(""); // Nuevo estado para año
+  const [generandoFormulario, setGenerandoFormulario] = useState(false); // Ventana "Generando Excel"
   const [perfilUsuario, setPerfilUsuario] = useState(""); // Perfil actual del usuario
   const [clientes, setClientes] = useState([]);
   const [anosDisponibles, setAnosDisponibles] = useState([]); // Nuevo estado para años
@@ -138,7 +139,6 @@ export default function Reportes() {
       );
       if (response.ok) {
         const data = await response.json();
-        console.log("Clientes recibidos:", data);
         setClientes(data);
       } else {
         setClientes([]);
@@ -169,8 +169,8 @@ export default function Reportes() {
     }
 
     // Cargar años disponibles para reportes que los requieren
-  if ((literal === "linea_base" && (value === "toneladas" || value === "rangos" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria")) ||
-    (literal === "literal_b" && (value === "grupo" || value === "variacion_grupo" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria"))) {
+  if ((literal === "linea_base" && (value === "toneladas" || value === "rangos" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria" || value === "formulario")) ||
+    (literal === "literal_b" && (value === "grupo" || value === "variacion_grupo" || value === "facturacion" || value === "consolidado" || value === "estado" || value === "auditoria" || value === "formulario"))) {
       try {
         const endpoint = literal === "linea_base" 
           ? `${API_BASE_URL}/informacion-f/getAnosReporte`
@@ -179,7 +179,6 @@ export default function Reportes() {
         const response = await fetch(endpoint);
         if (response.ok) {
           const data = await response.json();
-          console.log("Años disponibles recibidos:", data);
           setAnosDisponibles(data.data || data);
         } else {
           console.error("Error al obtener años:", response.statusText);
@@ -323,6 +322,183 @@ export default function Reportes() {
     }
   };
 
+  // ---------- Reporte "Formulario": Excel con todo lo digitado en el formulario del año ----------
+  const PALABRAS_FORMULARIO = {
+    facturacion: 'facturación', direccion: 'dirección', telefono: 'teléfono', anio: 'año', ano: 'año',
+    razon: 'razón', informacion: 'información', numero: 'número', codigo: 'código', electronico: 'electrónico',
+    descripcion: 'descripción', categoria: 'categoría', fabricacion: 'fabricación', distribucion: 'distribución',
+    geografica: 'geográfica', pais: 'país', empresa: 'empresa', medicas: 'médicas', plastico: 'plástico',
+    plasticos: 'plásticos', liquidos: 'líquidos', construccion: 'construcción', reporte: 'reporte', nit: 'NIT', estandar: 'estándar', ningun: 'ningún',
+  };
+  const etiquetaFormulario = (columna) => {
+    const clave = String(columna);
+    if (ETIQUETAS_CAMPO[clave]) return ETIQUETAS_CAMPO[clave];
+    const palabras = clave.replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().split(/\s+/);
+    return palabras.map((p, i) => {
+      let w = /^[A-Z0-9]{2,}$/.test(p) ? p : p.toLowerCase();
+      w = PALABRAS_FORMULARIO[w] || w;
+      return i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+    }).join(' ');
+  };
+  // Los ids internos no le sirven a quien lee el Excel
+  const COLUMNAS_SENSIBLES = ['password', 'resetpasswordtokenhash', 'resetpasswordexpires', 'changepass', 'huella'];
+  const esColumnaInterna = (c) => /^id([A-Z_]|$)/.test(String(c)) || COLUMNAS_SENSIBLES.includes(String(c).toLowerCase());
+  // Excel rechaza caracteres de control y textos de más de 32.767 caracteres: por eso mostraba "Hemos encontrado un problema"
+  const limpiarTextoExcel = (t) => String(t)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, '')
+    .replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '$1')
+    .slice(0, 32000);
+  const valorFormulario = (v) => {
+    const r = valorFormularioBruto(v);
+    if (typeof r === 'number') return Number.isFinite(r) ? r : '';
+    return limpiarTextoExcel(r);
+  };
+  const valorFormularioBruto = (v) => {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number') return v;
+    if (typeof v === 'boolean') return v ? 'Sí' : 'No';
+    if (typeof v === 'object') return detalleLegible(v);
+    if (esFechaISO(v)) {
+      const fecha = new Date(v);
+      if (!isNaN(fecha)) return fecha.toLocaleDateString('es-CO');
+    }
+    const t = String(v);
+    if (/^\s*[\[{]/.test(t)) return detalleLegible(t);
+    return t;
+  };
+  // Texto JSON como {"PET":"0","HDPE":"0"} -> objeto plano (clave: valor). Si no lo es, devuelve null
+  const objetoPlano = (v) => {
+    let x = v;
+    for (let i = 0; i < 2 && typeof x === 'string' && /^\s*[{"]/.test(x); i++) {
+      try { x = JSON.parse(x); } catch (e) { break; }
+    }
+    if (x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0 &&
+        Object.values(x).every((val) => val === null || typeof val !== 'object')) return x;
+    return null;
+  };
+  const etiquetaClaveMaterial = (k) => String(k).replace(/_/g, ' ').trim().split(/\s+/).map((p) => {
+    if (/^[A-ZÁÉÍÓÚÑ]+$/.test(p) && p.length > 5) {
+      const w = p.toLowerCase();
+      return (PALABRAS_FORMULARIO[w] || w).replace(/^./, (c) => c.toUpperCase());
+    }
+    return p;
+  }).join(' ');
+  const numeroSiAplica = (v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v);
+  const NOMBRES_HOJA_FORMULARIO = {
+    formularios: 'Formulario', formulario: 'Formulario', primarios: 'Empaques primarios', secundarios: 'Empaques secundarios',
+    plasticos: 'Empaques plásticos', retornables: 'Envases retornables', distribucion: 'Distribución',
+    distribucionGeografica: 'Distribución geográfica', productos: 'Productos',
+  };
+
+  const descargarFormulario = async () => {
+    setGenerandoFormulario(true);
+    await new Promise((r) => setTimeout(r, 60)); // deja pintar la ventana antes del trabajo pesado
+    try {
+      const esF = literal === 'linea_base';
+      const modulo = esF ? 'informacion-f' : 'informacion-b';
+      const response = await fetch(`${API_BASE_URL}/${modulo}/reporteFormulario`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ literal, reporte: 'formulario', ano: parseInt(ano, 10) }),
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message || `Error ${response.status}`);
+      }
+      const crudo = await response.json();
+      let datos = crudo && crudo.data !== undefined ? crudo.data : crudo;
+      if (Array.isArray(datos)) datos = { formularios: datos };
+
+      const llaves = Object.keys(datos || {}).filter((k) => Array.isArray(datos[k]));
+      const llavePrincipal = llaves.find((k) => ['formularios', 'formulario'].includes(k)) || llaves[0];
+      if (!llavePrincipal || datos[llavePrincipal].length === 0) {
+        alert(`No hay formularios registrados para el año ${ano}.`);
+        return;
+      }
+      // Si el backend devuelve la tabla de usuarios en vez de los formularios, avisar en lugar de generar un Excel sin sentido
+      const muestra = datos[llavePrincipal][0] || {};
+      if ('password' in muestra || ('perfil' in muestra && 'idUsuario' in muestra && !('anioReportado' in muestra) && !('anoReporte' in muestra))) {
+        alert('El servidor respondió con la lista de usuarios y no con los datos de los formularios. El endpoint reporteFormulario debe devolver lo digitado en el formulario del año (revisa PROMPT_BACKEND_FORMULARIO.md).');
+        return;
+      }
+      const ordenHojas = [llavePrincipal, ...llaves.filter((k) => k !== llavePrincipal)];
+
+      const wb = new ExcelJS.Workbook();
+      const borde = { style: 'thin', color: { argb: 'FFD0D7DE' } };
+      const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+
+      ordenHojas.forEach((llave) => {
+        const filas = datos[llave];
+        if (!filas || filas.length === 0) return;
+        const claves = [];
+        filas.forEach((fila) => Object.keys(fila || {}).forEach((k) => {
+          if (!claves.includes(k) && !esColumnaInterna(k)) claves.push(k);
+        }));
+        // Una columna por dato: si un campo trae {"PET":"0","HDPE":"0"} se separa en "Campo – PET", "Campo – HDPE"
+        const columnas = [];
+        claves.forEach((c) => {
+          const conObjeto = filas.filter((fila) => objetoPlano((fila || {})[c]));
+          if (conObjeto.length > 0) {
+            const subclaves = [];
+            conObjeto.forEach((fila) => Object.keys(objetoPlano(fila[c])).forEach((k) => { if (!subclaves.includes(k)) subclaves.push(k); }));
+            subclaves.forEach((k) => columnas.push({
+              clave: c + '.' + k,
+              etiqueta: etiquetaFormulario(c) + ' – ' + etiquetaClaveMaterial(k),
+              valor: (fila) => {
+                const o = objetoPlano((fila || {})[c]);
+                return o && k in o ? valorFormulario(numeroSiAplica(o[k])) : '';
+              },
+            }));
+          } else {
+            columnas.push({ clave: c, etiqueta: etiquetaFormulario(c), valor: (fila) => valorFormulario((fila || {})[c]) });
+          }
+        });
+        const nombreHoja = (NOMBRES_HOJA_FORMULARIO[llave] || etiquetaFormulario(llave)).slice(0, 31);
+        const ws = wb.addWorksheet(nombreHoja, { views: [{ state: 'frozen', ySplit: 1 }] });
+
+        const cab = ws.addRow(columnas.map((c) => limpiarTextoExcel(c.etiqueta)));
+        cab.height = 32;
+        cab.eachCell((cell) => {
+          cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A3A52' } };
+          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          cell.border = bordes;
+        });
+
+        filas.forEach((fila, i) => {
+          const row = ws.addRow(columnas.map((c) => c.valor(fila)));
+          row.eachCell({ includeEmpty: true }, (cell) => {
+            cell.alignment = { vertical: 'top', wrapText: true };
+            cell.border = bordes;
+            if (i % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F7FB' } };
+          });
+        });
+
+        columnas.forEach((c, i) => {
+          let max = Math.min(c.etiqueta.length, 28);
+          filas.forEach((fila) => {
+            String(c.valor(fila)).split('\n').forEach((l) => { if (l.length > max) max = l.length; });
+          });
+          ws.getColumn(i + 1).width = Math.max(12, Math.min(max + 3, 50));
+          // NIT y teléfonos como texto para que Excel no los convierta en número
+          if (/nit|telefono|celular/i.test(String(c.clave))) ws.getColumn(i + 1).numFmt = '@';
+        });
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnas.length } };
+      });
+
+      const nombreArchivo = `Informe_Registro_Formulario_${esF ? 'Linea_Base' : 'Literal_B'}_${ano}.xlsx`;
+      const buffer = await wb.xlsx.writeBuffer();
+      saveAs(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nombreArchivo);
+      setAnoConsultado(ano);
+    } catch (error) {
+      console.error('Error generando el reporte de formulario:', error);
+      alert('No se pudo generar el reporte de formulario: ' + error.message);
+    } finally {
+      setGenerandoFormulario(false);
+    }
+  };
+
   // Evento del botón Buscar
   const handleBuscar = async () => {
     // Validar campos requeridos según el tipo de reporte
@@ -332,9 +508,15 @@ export default function Reportes() {
     }
     
     // Validar año para reportes que lo requieren
-  if (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
-     (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && !ano) {
+  if (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario")) ||
+     (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario"))) && !ano) {
       alert("Por favor selecciona el Año para este reporte");
+      return;
+    }
+
+    // Formulario: no muestra tabla, descarga directamente el Excel con lo digitado en el año
+    if (reporte === "formulario") {
+      await descargarFormulario();
       return;
     }
 
@@ -361,7 +543,6 @@ export default function Reportes() {
               }
               
               const añoReporte = parseInt(ano);
-              console.log('Generando consolidado Línea Base para año:', añoReporte);
               
               // Llamar al endpoint consolidado-raw con año
               const response = await fetch(`${API_BASE_URL}/informacion-f/consolidado-raw?ano=${añoReporte}`, {
@@ -405,7 +586,6 @@ export default function Reportes() {
               }
               
               const añoReporte = parseInt(ano);
-              console.log('Generando consolidado para año:', añoReporte);
               
               // Obtener datos del histórico para el año seleccionado
               const response = await fetch(`${API_BASE_URL}/informacion-b/getConsolidadoHistorico/${añoReporte}`, {
@@ -417,7 +597,6 @@ export default function Reportes() {
               }
               
               const datosHistoricos = await response.json();
-              console.log('Datos históricos obtenidos:', datosHistoricos);
               
               if (!Array.isArray(datosHistoricos) || datosHistoricos.length === 0) {
                 alert(`No se encontraron datos históricos para el año ${añoReporte}`);
@@ -627,8 +806,6 @@ export default function Reportes() {
           }
         }
 
-        console.log("Datos enviados al backend:", datosEnvio);
-        console.log("Endpoint utilizado:", endpoint);
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -641,8 +818,6 @@ export default function Reportes() {
       if (response.ok) {
         const data = await response.json();
         
-        console.log("=== Datos recibidos del backend ===", data);
-        console.log("=== Literal y Reporte ===", literal, reporte);
         
         // Verificar si los datos vienen en una propiedad específica
         let datosParaTabla = data;
@@ -656,7 +831,6 @@ export default function Reportes() {
           datosParaTabla = data;
         }
         
-        console.log("=== Datos parseados para tabla ===", datosParaTabla);
         
         // FILTRAR DUPLICADOS en reporte de estado
         // Cuando un formulario se finaliza, puede estar tanto en tabla actual como en histórico
@@ -680,7 +854,6 @@ export default function Reportes() {
             }
           });
           datosParaTabla = Array.from(registrosUnicos.values());
-          console.log(`🔍 Filtrados duplicados en estado: ${longitudOriginal} → ${datosParaTabla.length} registros únicos`);
         }
         
         setDatosReporte(datosParaTabla);
@@ -691,10 +864,8 @@ export default function Reportes() {
         if (literal === "literal_b" && reporte === "grupo" && Array.isArray(datosParaTabla)) {
           const gruposUnicos = [...new Set(datosParaTabla.map(empresa => {
             const grupo = empresa.grupo;
-            console.log(`Empresa: ${empresa.nombre} - Grupo: "${grupo}" (tipo: ${typeof grupo})`);
             return grupo;
           }))];
-          console.log("=== VALORES ÚNICOS DE GRUPO ENCONTRADOS ===", gruposUnicos);
         }
         
         // Reset pagination when new data arrives
@@ -731,8 +902,6 @@ export default function Reportes() {
     }
 
     // Debug: Ver estructura de datos
-    console.log("=== DEBUG TONELADAS ===");
-    console.log("Primer empresa completa:", JSON.stringify(datosReporte[0], null, 2));
     
     // Helper para convertir gramos * unidades a toneladas
     const toTon = (gramos, unidades) => {
@@ -743,14 +912,12 @@ export default function Reportes() {
 
     // Función para calcular el total de toneladas (primarios + secundarios + plásticos)
     const calcularTotalToneladas = (anoData) => {
-      console.log("Calculando toneladas para año data:", anoData);
       let total = 0;
       
       // Sumar primarios
       if (anoData.primarios && Array.isArray(anoData.primarios)) {
         anoData.primarios.forEach((p) => {
           const tons = toTon(p.gramos, p.unidades);
-          console.log(`  Primario: ${p.gramos}g x ${p.unidades}u = ${tons} ton`);
           total += tons;
         });
       }
@@ -759,7 +926,6 @@ export default function Reportes() {
       if (anoData.secundarios && Array.isArray(anoData.secundarios)) {
         anoData.secundarios.forEach((s) => {
           const tons = toTon(s.gramos, s.unidades);
-          console.log(`  Secundario: ${s.gramos}g x ${s.unidades}u = ${tons} ton`);
           total += tons;
         });
       }
@@ -768,12 +934,10 @@ export default function Reportes() {
       if (anoData.plasticos && Array.isArray(anoData.plasticos)) {
         anoData.plasticos.forEach((p) => {
           const tons = toTon(p.gramos, p.unidades);
-          console.log(`  Plástico: ${p.gramos}g x ${p.unidades}u = ${tons} ton`);
           total += tons;
         });
       }
       
-      console.log(`  Total calculado: ${total} ton`);
       return total;
     };
 
@@ -792,7 +956,6 @@ export default function Reportes() {
       ? [anoAnterior, anoSeleccionado] 
       : [anoSeleccionado];
     
-    console.log("Años a procesar:", anosDisponiblesOrdenados);
     
     datosReporte.forEach((empresa, index) => {
       const datosEmpresa = {
@@ -802,14 +965,12 @@ export default function Reportes() {
         toneladas: {}
       };
 
-      console.log(`\n--- Procesando empresa: ${empresa.nombre} ---`);
 
       // Procesar toneladas para cada año
       anosDisponiblesOrdenados.forEach(year => {
         const yearStr = year.toString();
         
         if (empresa.anos && empresa.anos[yearStr]) {
-          console.log(`Año ${yearStr} existe en datos`);
           
           // Si ya viene toneladas_reportadas calculado (típicamente del histórico), usarlo
           if (empresa.anos[yearStr].toneladas_reportadas !== undefined && 
@@ -820,29 +981,24 @@ export default function Reportes() {
             }
             const numeroConvertido = parseFloat(valor);
             datosEmpresa.toneladas[yearStr] = isNaN(numeroConvertido) ? 0 : numeroConvertido;
-            console.log(`✓ Usando toneladas_reportadas: ${datosEmpresa.toneladas[yearStr]}`);
           } 
           // Si no viene toneladas_reportadas, calcular desde arrays (año actual)
           else if (empresa.anos[yearStr].primarios || empresa.anos[yearStr].secundarios || empresa.anos[yearStr].plasticos) {
             const totalCalculado = calcularTotalToneladas(empresa.anos[yearStr]);
             datosEmpresa.toneladas[yearStr] = totalCalculado;
-            console.log(`✓ Calculado desde arrays: ${totalCalculado}`);
           }
           // No hay datos
           else {
             datosEmpresa.toneladas[yearStr] = 0;
-            console.log(`✗ No hay datos para año ${yearStr}`);
           }
         } else {
           datosEmpresa.toneladas[yearStr] = 0;
-          console.log(`✗ Año ${yearStr} no existe en empresa.anos`);
         }
       });
 
       empresasComparacion.push(datosEmpresa);
     });
 
-    console.log("=== FIN DEBUG TONELADAS ===\n");
     return { empresasComparacion, anosDisponiblesOrdenados };
   };
 
@@ -907,20 +1063,131 @@ export default function Reportes() {
   };
 
   // Auditoría: columnas dinámicas (todas las que devuelva el backend)
+  // Columnas técnicas que el usuario no necesita ver
+  const COLUMNAS_AUDITORIA_OCULTAS = ['idauditoria', 'idinformacionf', 'idinformacionb', 'idusuariovinculado', 'origen', 'idusuarioactor', 'perfilactor', 'cartanombreoriginal', 'cartahashsha256', 'cartatoneladastotal', 'cartaresumen', 'cartavigente'];
   const columnasAuditoria = (filas) => {
     const cols = [];
-    (filas || []).forEach((f) => Object.keys(f || {}).forEach((k) => { if (!cols.includes(k)) cols.push(k); }));
+    (filas || []).forEach((f) => Object.keys(f || {}).forEach((k) => {
+      if (!cols.includes(k) && !COLUMNAS_AUDITORIA_OCULTAS.includes(String(k).toLowerCase().replace(/[^a-z0-9]/g, ''))) cols.push(k);
+    }));
     return cols;
+  };
+
+  const ETIQUETAS_COLUMNA = {
+    detalle: 'Detalle', fecha: 'Fecha', accion: 'Acción', nit: 'NIT', usuario: 'Usuario', nombre: 'Nombre',
+    nombreactor: 'Realizado por', actor: 'Realizado por', tabla: 'Sección', campo: 'Campo',
+    valoranterior: 'Valor anterior', valornuevo: 'Valor nuevo', ip: 'Dirección IP', ano: 'Año',
+  };
+  const humanizar = (txt) => {
+    const t = String(txt).replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().toLowerCase();
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+  const etiquetaColumnaAuditoria = (c) => ETIQUETAS_COLUMNA[String(c).toLowerCase()] || humanizar(c);
+
+  const ETIQUETAS_SECCION = {
+    empaquesPlasticos: 'Empaques plásticos', empaquesPrimarios: 'Empaques primarios',
+    empaquesSecundarios: 'Empaques secundarios', retornables: 'Envases retornables',
+    distribucion: 'Distribución', distribucionGeografica: 'Distribución geográfica', formulario: 'Formulario',
+  };
+  const ETIQUETAS_CAMPO = {
+    nit: 'NIT', pais: 'País', cargo: 'Cargo', ciudad: 'Ciudad', estado: 'Estado', nombre: 'Nombre o razón social',
+    celular: 'Celular', empresas: 'Empresas', telefono: 'Teléfono', direccion: 'Dirección',
+    tipo_reporte: 'Tipo de reporte', ano_reportado: 'Año reportado', persona_contacto: 'Persona de contacto',
+    correo_electronico: 'Correo electrónico', correo_facturacion: 'Correo de facturación',
+    fecha_diligenciamiento: 'Fecha de diligenciamiento', motivo: 'Motivo', observacion: 'Observación',
+  };
+  // Campos internos que no aportan a quien lee la auditoría
+  const CAMPOS_FORMULARIO_OCULTOS = ['idusuario', 'idinformacionf', 'idinformacionb', 'urldoc', 'huella'];
+  const plural = (n, uno, varios) => `${n} ${Number(n) === 1 ? uno : varios}`;
+  const textoSimple = (v) => {
+    if (v === null || v === undefined || v === '') return 'sin dato';
+    if (v === true) return 'sí';
+    if (v === false) return 'no';
+    return String(v);
+  };
+
+  // Convierte el "detalle" (JSON) de la auditoría en frases que entienda cualquier persona
+  const detalleLegible = (valor) => {
+    let d = valor;
+    if (typeof d === 'string') {
+      try { d = JSON.parse(d); } catch (e) { return d; }
+    }
+    if (d === null || typeof d !== 'object') return textoSimple(d);
+    if (d.detalle && typeof d.detalle === 'object' && Object.keys(d).length <= 2) {
+      const { detalle, ...resto } = d;
+      d = { ...detalle, ...resto };
+    }
+    const lineas = [];
+    Object.entries(d).forEach(([clave, info]) => {
+      const nombre = ETIQUETAS_SECCION[clave] || humanizar(clave);
+      if (info === null || typeof info !== 'object') {
+        lineas.push(`${nombre}: ${textoSimple(info)}`);
+        return;
+      }
+      if ('filas_antes' in info || 'filas_despues' in info) {
+        const antes = Number(info.filas_antes) || 0;
+        const despues = Number(info.filas_despues) || 0;
+        let frase;
+        if (antes === despues) frase = `tenía ${plural(antes, 'registro', 'registros')} y se mantiene`;
+        else if (despues > antes) frase = `pasó de ${plural(antes, 'registro', 'registros')} a ${despues} (se agregaron ${despues - antes})`;
+        else frase = `pasó de ${plural(antes, 'registro', 'registros')} a ${despues} (se eliminaron ${antes - despues})`;
+        frase += info.contenido_modificado ? '; se modificó su contenido' : '; sin cambios en su contenido';
+        lineas.push(`${nombre}: ${frase}`);
+      } else if ('filas' in info) {
+        const n = Number(info.filas) || 0;
+        lineas.push(`${nombre}: ${n === 0 ? 'sin registros' : plural(n, 'registro', 'registros')}`);
+      } else if (clave === 'formulario' || Object.keys(info).length > 0) {
+        lineas.push(`${nombre}:`);
+        Object.entries(info).forEach(([k, v]) => {
+          if (CAMPOS_FORMULARIO_OCULTOS.includes(k.toLowerCase())) return;
+          const etiqueta = ETIQUETAS_CAMPO[k] || humanizar(k);
+          if (v && typeof v === 'object' && ('antes' in v || 'despues' in v)) {
+            lineas.push(`  • ${etiqueta}: de "${textoSimple(v.antes)}" a "${textoSimple(v.despues)}"`);
+          } else if (v && typeof v === 'object') {
+            lineas.push(`  • ${etiqueta}: ${JSON.stringify(v)}`);
+          } else if (v !== null && v !== undefined && v !== '') {
+            lineas.push(`  • ${etiqueta}: ${textoSimple(v)}`);
+          }
+        });
+      }
+    });
+    return lineas.join('\n');
+  };
+
+  const esFechaISO = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v);
+  // Texto final de una celda de auditoría
+  const valorAuditoria = (columna, v) => {
+    if (v === null || v === undefined || v === '') return '';
+    if (String(columna).toLowerCase() === 'detalle') return detalleLegible(v);
+    if (esFechaISO(v)) {
+      const fecha = new Date(v);
+      if (!isNaN(fecha)) return fecha.toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+    if (typeof v === 'object') return detalleLegible(v);
+    return String(v);
   };
   const valorCelda = (v) => {
     if (v === null || v === undefined || v === '') return '';
     if (typeof v === 'object') return JSON.stringify(v);
     return String(v);
   };
+  // Ancho de cada columna según lo que contiene: lo corto no se aplasta y lo largo tiene espacio para leerse
+  const anchoColumnaAuditoria = (columna, filas) => {
+    let max = 0;
+    (filas || []).forEach((fila) => {
+      const texto = valorAuditoria(columna, (fila || {})[columna]);
+      texto.split('\n').forEach((l) => { if (l.length > max) max = l.length; });
+    });
+    const titulo = etiquetaColumnaAuditoria(columna).length;
+    if (String(columna).toLowerCase() === 'detalle' || max > 100) return 460;
+    if (max > 50) return 320;
+    if (max > 24) return 220;
+    return Math.max(120, Math.min(titulo, 24) * 9 + 40);
+  };
   const filtrarYPaginarAuditoria = (filas) => {
     const q = busquedaTabla.toLowerCase();
     const filtradas = q
-      ? filas.filter((f) => Object.values(f || {}).some((v) => valorCelda(v).toLowerCase().includes(q)))
+      ? filas.filter((fila) => columnasAuditoria(filas).some((c) => valorAuditoria(c, (fila || {})[c]).toLowerCase().includes(q)))
       : filas;
     const inicio = (paginaActual - 1) * filasPorPagina;
     return {
@@ -954,7 +1221,6 @@ export default function Reportes() {
     try {
       // Mostrar mensaje de procesamiento
       const processingAlert = "Generando archivo Excel con gráficas, por favor espere...";
-      console.log(processingAlert);
 
       // Crear un nuevo libro de trabajo con ExcelJS
       const workbook = new ExcelJS.Workbook();
@@ -1077,8 +1343,9 @@ export default function Reportes() {
         }
       } else if (reporte === 'auditoria') {
         // Auditoría: todas las columnas que devuelva el backend
-        encabezados = columnasAuditoria(datosReporte);
-        datosParaExcel = datosReporte.map(fila => encabezados.map(c => valorCelda(fila[c])));
+        const columnasAud = columnasAuditoria(datosReporte);
+        encabezados = columnasAud.map(etiquetaColumnaAuditoria);
+        datosParaExcel = datosReporte.map(fila => columnasAud.map(c => valorAuditoria(c, fila[c])));
       } else if (reporte === 'estado') {
         // Reporte de estado (línea base o literal B)
         encabezados = ['Empresa', 'NIT', 'Correo Facturación', 'Estado'];
@@ -1794,6 +2061,16 @@ export default function Reportes() {
       hojaDatos.columns.forEach(column => {
         column.width = 20;
       });
+      if (reporte === 'auditoria') {
+        // Texto con saltos de línea: ancho amplio y ajuste de texto
+        const columnasAudAncho = columnasAuditoria(datosReporte);
+        hojaDatos.columns.forEach((column, i) => {
+          column.width = Math.round(anchoColumnaAuditoria(columnasAudAncho[i], datosReporte) / 7);
+        });
+        hojaDatos.eachRow((row) => {
+          row.eachCell((cell) => { cell.alignment = { vertical: 'top', wrapText: true }; });
+        });
+      }
 
       // Capturar gráfica como imagen
       let imagenCapturada = false;
@@ -1850,11 +2127,9 @@ export default function Reportes() {
               hojaGrafica.getCell('B1').font = { bold: true, size: 16 };
               
               imagenCapturada = true;
-              console.log('Gráfica capturada y agregada exitosamente');
               break;
             }
           } catch (error) {
-            console.warn(`Error capturando gráfica con selector ${selector}:`, error);
           }
         }
       }
@@ -2398,7 +2673,6 @@ export default function Reportes() {
         if (parametroRangos) {
           try {
             const datosRangos = JSON.parse(parametroRangos.valor);
-            console.log("Parámetro de rangos obtenido:", datosRangos);
             return datosRangos.data || []; // Retorna el array de datos
           } catch (error) {
             console.error("Error al parsear parámetro de rangos:", error);
@@ -2529,8 +2803,6 @@ export default function Reportes() {
       return null;
     }
 
-    console.log("=== PROCESANDO RANGOS DE TONELADAS ===");
-    console.log("Año seleccionado para clasificación:", ano);
     
     // Obtener configuración de rangos desde parámetros
     const rangosConfig = await obtenerParametroRangos();
@@ -2540,7 +2812,6 @@ export default function Reportes() {
       return null;
     }
 
-    console.log("Configuración de rangos:", rangosConfig);
 
     // Extraer toneladas del año seleccionado para cada empresa
     const empresasConToneladas = [];
@@ -2570,15 +2841,12 @@ export default function Reportes() {
         });
 
         if (index < 5) { // Log de las primeras 5 empresas
-          console.log(`Empresa ${index + 1}: ${empresa.nombre} - ${toneladas} toneladas`);
         }
       } else {
         empresasSinDatos++;
       }
     });
 
-    console.log(`Total empresas procesadas: ${empresasConToneladas.length}`);
-    console.log(`Empresas sin datos para el año ${ano}: ${empresasSinDatos}`);
 
     // Clasificar empresas en rangos
     const clasificacionRangos = rangosConfig.map(rango => {
@@ -2592,7 +2860,6 @@ export default function Reportes() {
         return empresa.toneladas >= rangoMin && empresa.toneladas <= rangoMax;
       });
 
-      console.log(`Rango ${etiquetaRango}: ${empresasEnRango.length} empresas`);
 
       return {
         rango: etiquetaRango,
@@ -2618,7 +2885,6 @@ export default function Reportes() {
       isTotal: true
     });
 
-    console.log("Clasificación final:", resultado);
     return resultado;
   };
 
@@ -2799,6 +3065,7 @@ export default function Reportes() {
           { value: "consolidado", label: "Consolidado" },
           { value: "estado", label: "Estado" },
           { value: "auditoria", label: "Auditoría" },
+          { value: "formulario", label: "Registro Formulario XLSX" },
         ]
       : literal === "linea_base"
       ? [
@@ -2808,6 +3075,7 @@ export default function Reportes() {
           { value: "consolidado", label: "Consolidado" },
           { value: "estado", label: "Estado" },
           { value: "auditoria", label: "Auditoría" },
+          { value: "formulario", label: "Registro Formulario XLSX" },
         ]
       : [];
 
@@ -2893,8 +3161,8 @@ export default function Reportes() {
               </select>
             </div>
             {/* Selector Cliente - oculto para reportes que no necesitan cliente específico */}
-      {!(((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
-        (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")))) && (
+      {!(((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario")) ||
+        (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario")))) && (
               <div className="p-2">
                 <label className="block text-xs font-semibold mb-1">Seleccione Cliente</label>
                 <select
@@ -2913,8 +3181,8 @@ export default function Reportes() {
               </div>
             )}
             {/* Selector Año (para reportes que requieren año) */}
-            {((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) ||
-              (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && (
+            {((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario")) ||
+              (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario"))) && (
               <div className="p-2">
                 <label className="block text-xs font-semibold mb-1">Seleccione Año</label>
                 <select
@@ -2933,11 +3201,11 @@ export default function Reportes() {
               </div>
             )}
             {/* Botón Buscar */}
-            <div className={`flex flex-wrap items-center gap-2 ${reporte === "estado" || reporte === "auditoria" ? "pa-report-actions" : ""}`}>
+            <div className={`flex flex-wrap items-center gap-2 ${reporte === "estado" || reporte === "auditoria" || reporte === "formulario" ? "pa-report-actions" : ""}`}>
               <button
                 className="bg-blueGray-600 h-12 text-white font-bold uppercase text-xs px-4 py-2 rounded shadow hover:shadow-md outline-none focus:outline-none  ease-linear transition-all duration-150"
                 onClick={handleBuscar}
-                disabled={!literal || !reporte || (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria")) || (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria"))) && !ano)}
+                disabled={!literal || !reporte || (((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario")) || (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado" || reporte === "estado" || reporte === "auditoria" || reporte === "formulario"))) && !ano)}
                 title={
                   ((literal === "linea_base" && (reporte === "toneladas" || reporte === "rangos" || reporte === "facturacion")) ||
                    (literal === "literal_b" && (reporte === "grupo" || reporte === "variacion_grupo" || reporte === "facturacion" || reporte === "consolidado")))
@@ -3104,6 +3372,17 @@ export default function Reportes() {
             </>
           )}
 
+          {generandoFormulario && (
+            <div className="pa-loading" role="alertdialog" aria-live="polite" aria-label="Generando Excel">
+              <div className="pa-loading__box">
+                <div className="pa-loading__spinner" />
+                <p className="pa-loading__title">Generando Excel…</p>
+                <p className="pa-loading__file">Informe_Registro_Formulario_{literal === 'linea_base' ? 'Linea_Base' : 'Literal_B'}_{ano}.xlsx</p>
+                <p className="pa-loading__hint">Esto puede tardar unos segundos. No cierres esta ventana.</p>
+              </div>
+            </div>
+          )}
+
           {/* Tabla de datos del reporte */}
           {datosReporte && Array.isArray(datosReporte) && datosReporte.length > 0 && (
             <>
@@ -3147,7 +3426,7 @@ export default function Reportes() {
                         <thead>
                           <tr className="bg-blue-100">
                             {columnas.map((c) => (
-                              <th key={c} className="border border-gray-300 px-3 py-2 text-left font-semibold whitespace-nowrap">{c}</th>
+                              <th key={c} className="border border-gray-300 px-3 py-2 text-left font-semibold" style={{ minWidth: anchoColumnaAuditoria(c, datosReporte) }}>{etiquetaColumnaAuditoria(c)}</th>
                             ))}
                           </tr>
                         </thead>
@@ -3155,7 +3434,9 @@ export default function Reportes() {
                           {datos.map((fila, i) => (
                             <tr key={i} className="hover:bg-gray-50">
                               {columnas.map((c) => (
-                                <td key={c} className="border border-gray-300 px-3 py-2 align-top">{valorCelda(fila[c])}</td>
+                                <td key={c} className="border border-gray-300 px-3 py-2 align-top" style={{ whiteSpace: 'pre-line', minWidth: anchoColumnaAuditoria(c, datosReporte), lineHeight: 1.5 }}>{/^https?:\/\//i.test(String(fila[c] ?? '')) ? (
+                                  <a href={String(fila[c])} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline break-all">Abrir carta</a>
+                                ) : valorAuditoria(c, fila[c])}</td>
                               ))}
                             </tr>
                           ))}

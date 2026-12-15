@@ -55,14 +55,12 @@ export default function TablaRetornabilidad({ color, readonly = false, idInforma
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron envases retornables para este idInformacionF.");
             return;
           }
           throw new Error(`Error ${response.status}: ${response.statusText}`);
         }
 
         const data = await response.json();
-        console.log("Envases retornables obtenidos:", data);
 
         // Procesar los datos recibidos
         if (data && data.length > 0) {
@@ -145,7 +143,6 @@ export default function TablaRetornabilidad({ color, readonly = false, idInforma
       }
 
       const result = await response.json();
-      console.log("Respuesta de la API:", result);
       alert(result.message);
     } catch (error) {
       console.error("Error al enviar los envases retornables:", error);

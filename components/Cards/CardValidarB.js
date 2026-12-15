@@ -34,8 +34,6 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
       }
 
       const data = await response.json();
-      console.log("Usuarios pendientes de validación:", data);
-      console.log("Estructura del primer usuario:", data[0]);
       setUsuarios(data);
       
       // Si no hay props de productos, mostrar lista de usuarios
@@ -52,10 +50,6 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
 
   // Función para obtener productos de un usuario específico
   const handleUsuarioClick = async (usuario) => {
-    console.log("Usuario seleccionado:", usuario);
-    console.log("ID a usar para productos:", usuario.informacionB_idInformacionB);
-    console.log("ID a usar para información:", usuario.informacionB_idInformacionB);
-    console.log("Año reporte del usuario:", usuario.informacionB_anoReporte);
     setLoading(true);
     try {
       // Obtener productos - enviar año para que el backend busque históricos dinámicamente
@@ -71,7 +65,6 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
       }
 
       const productosData = await responseProductos.json();
-      console.log("Productos obtenidos:", productosData);
 
       // Obtener información completa de informacionB
       const responseInformacion = await fetch(`${API_BASE_URL}/informacion-b/getInformacion/${usuario.informacionB_idInformacionB}`, {
@@ -85,7 +78,6 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
       }
 
       const informacionData = await responseInformacion.json();
-      console.log("Información B obtenida:", informacionData);
 
       setProductos(productosData);
       setInformacionB(informacionData);
@@ -131,27 +123,18 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
   const year2 = anoReporteActual ? anoReporteActual - 2 : null;
   
   // Debug: Ver qué contiene el histórico
-  console.log("=== DEBUG HISTÓRICO ===");
-  console.log("Año actual (anoReporte):", anoReporteActual);
-  console.log("Year1 (año-1):", year1);
-  console.log("Year2 (año-2):", year2);
-  console.log("Array histórico completo:", productos && productos.length > 0 ? productos[0]?.historico : "No hay productos");
   
   // Buscar por campo 'anoReporte' que contiene el año de los datos reportados
   const historicoYear1 = productos && productos.length > 0 && year1 ? 
     productos[0]?.historico?.find(h => {
       const hAnoReporte = h.anoReporte?.toString();
       const buscado = year1.toString();
-      console.log(`Comparando histórico anoReporte="${hAnoReporte}" con buscado="${buscado}" -> match: ${hAnoReporte === buscado}`);
       return hAnoReporte === buscado;
     }) : null;
     
   const historicoYear2 = productos && productos.length > 0 && year2 ? 
     productos[0]?.historico?.find(h => h.anoReporte?.toString() === year2.toString()) : null;
   
-  console.log("historicoYear1 encontrado:", historicoYear1);
-  console.log("historicoYear2 encontrado:", historicoYear2);
-  console.log("=== FIN DEBUG HISTÓRICO ===");
 
   // Fetch del parámetro y cálculo del grupo según el rango
   useEffect(() => {
@@ -172,14 +155,9 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
         const json = JSON.parse(param.valor);
         const rangos = json.data || [];
         
-        console.log("=== DEBUG GRUPO ===");
-        console.log("Total Formula (KG):", totalFormula);
-        console.log("Parámetro completo:", param);
-        console.log("Rangos encontrados:", rangos);
         
         // Usar totalFormula directamente (en KG) sin conversión
         const valorFormula = Number(totalFormula);
-        console.log("Valor a comparar (KG):", valorFormula);
         
         // Procesar rangos y buscar el correcto
         const rangosProcesados = rangos.map(r => ({
@@ -189,23 +167,18 @@ export default function CardValidarB({ productos: propsProductos, goBack, fetchU
           original: r
         }));
         
-        console.log("Rangos procesados:", rangosProcesados);
         
         // Buscar el rango que contiene el valor
         const rangoEncontrado = rangosProcesados.find(r => {
           const estaEnRango = valorFormula >= r.min && valorFormula <= r.max;
-          console.log(`Grupo ${r.grupo}: min=${r.min}, max=${r.max}, esta en rango=${estaEnRango}`);
           return estaEnRango;
         });
         
         if (rangoEncontrado) {
           setGrupoFormula(`Grupo ${rangoEncontrado.grupo}`);
-          console.log(`✓ Grupo encontrado: Grupo ${rangoEncontrado.grupo} para ${valorFormula} KG`);
         } else {
-          console.warn(`✗ No se encontró grupo para ${valorFormula} KG`);
           setGrupoFormula("Sin grupo");
         }
-        console.log("=== FIN DEBUG GRUPO ===");
       } catch (e) {
         console.error("Error al calcular el grupo:", e);
         setGrupoFormula("Sin grupo");
@@ -592,7 +565,7 @@ Equipo Punto Azul`);
       const vistos = new Set();
       const titulares = [];
       productos.forEach((p) => {
-        const t = String(p.razonSocial ?? p.titularRegistro ?? "").trim();
+        const t = String(p.razonSocial ?? p.titularRegistro ?? "").replace(/\s+/g, " ").trim();
         const clave = t.toLowerCase();
         if (t && !vistos.has(clave)) {
           vistos.add(clave);
@@ -607,37 +580,45 @@ Equipo Punto Azul`);
 
       const ExcelJS = (await import("exceljs")).default;
       const wb = new ExcelJS.Workbook();
-      const ws = wb.addWorksheet("Titulares", { views: [{ state: "frozen", ySplit: 1 }] });
-      ws.columns = [
-        { header: "Nombre o Razón Social", key: "nombre", width: 38 },
-        { header: "NIT", key: "nit", width: 18 },
-        { header: "Titular de Registro", key: "titular", width: 45 },
-      ];
+      const ws = wb.addWorksheet("Titulares");
+      ws.columns = [{ width: 48 }, { width: 22 }];
 
       const borde = { style: "thin", color: { argb: "FFD0D7DE" } };
       const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+      const azul = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A3A52" } };
 
-      const head = ws.getRow(1);
-      head.height = 26;
-      head.eachCell((c) => {
-        c.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0A3A52" } };
+      // Fila 1: razón social y NIT del cliente
+      const cab = ws.addRow([nombre, String(nit)]);
+      cab.height = 28;
+      cab.eachCell((c) => {
+        c.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 12 };
+        c.fill = azul;
         c.alignment = { vertical: "middle", horizontal: "center" };
         c.border = bordes;
       });
+      cab.getCell(2).numFmt = "@";
 
+      // Fila 2: título de la lista
+      ws.mergeCells("A2:B2");
+      const sub = ws.getCell("A2");
+      sub.value = "Titulares de Registro";
+      sub.font = { bold: true, color: { argb: "FF0A3A52" }, size: 11 };
+      sub.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCEBF4" } };
+      sub.alignment = { vertical: "middle", horizontal: "center" };
+      sub.border = bordes;
+      ws.getRow(2).height = 22;
+
+      // Un titular por fila, sin repetirse
       titulares.forEach((t, i) => {
-        const row = ws.addRow({ nombre, nit: String(nit), titular: t });
-        row.height = 20;
-        row.eachCell((c) => {
-          c.alignment = { vertical: "middle", horizontal: "left" };
-          c.border = bordes;
-          if (i % 2 === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F7FB" } };
-        });
-        row.getCell(2).numFmt = "@";
+        const r = ws.addRow([t]);
+        r.height = 20;
+        ws.mergeCells(`A${r.number}:B${r.number}`);
+        const c = ws.getCell(`A${r.number}`);
+        c.alignment = { vertical: "middle", horizontal: "center" };
+        c.border = bordes;
+        ws.getCell(`B${r.number}`).border = bordes;
+        if (i % 2 === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F7FB" } };
       });
-
-      ws.autoFilter = { from: "A1", to: "C1" };
 
       const buffer = await wb.xlsx.writeBuffer();
       const blob = new Blob([buffer], {
@@ -660,7 +641,6 @@ Equipo Punto Azul`);
 
   // Función para enviar el correo
   const handleEnviarEmail = async () => {
-    console.log(productos[0])
     const idInformacionB = productos[0].idInformacionB.idInformacionB;
     // Preferir el correo de la persona de contacto (correoRe) y hacer fallback al correo de facturación
     const correoDestino = productos[0].idInformacionB.correoRe || productos[0].idInformacionB.correo_re || productos[0].idInformacionB.correoFacturacion || productos[0].idInformacionB.correo_facturacion || "";

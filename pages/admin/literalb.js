@@ -87,7 +87,6 @@ export default function FormularioF() {
       </div>
     );
   }
-  console.log("Estado del formulario:", estadoInformacionB);
 
   // Actualiza el estado en el backend usando idInformacionB del localStorage
   const actualizaEstado = async (observacion = "") => {
@@ -132,7 +131,6 @@ export default function FormularioF() {
       // Obtener datos del asociado para conocer correo y datos básicos
       const infoResp = await fetch(`${API_BASE_URL}/informacion-b/getInformacion/${idInformacionB}`);
       if (!infoResp.ok) {
-        console.warn("No se pudo obtener información del asociado para correo");
         return; // No bloquear el flujo si falla
       }
       const info = await infoResp.json();
@@ -174,10 +172,8 @@ export default function FormularioF() {
         body: JSON.stringify({ mensajes, enviarComoHtml: true, incluirPasswordPlano: false })
       });
       if (!resp.ok) {
-        console.warn("Fallo al enviar correos de notificación de Pendiente");
       }
     } catch (e) {
-      console.warn("Error enviando correos de notificación:", e);
     }
   };
 

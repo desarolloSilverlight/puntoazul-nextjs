@@ -42,14 +42,12 @@ export default function FormularioDepartamentos({ color, readonly, idInformacion
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron datos de distribución geográfica para este idInformacionF.");
             return;
           }
           throw new Error(`Error ${response.status}: ${response.statusText}`);
         }
 
         const data = await response.json();
-        console.log("Datos de distribución geográfica obtenidos:", data);
         
         if (data && data.length > 0) {
           const primerRegistro = data[0];
@@ -161,7 +159,6 @@ export default function FormularioDepartamentos({ color, readonly, idInformacion
       }
 
       const result = await response.json();
-      console.log("Respuesta de la API:", result);
       alert(result.message);
     } catch (error) {
       console.error("Error al enviar los datos de distribución geográfica:", error);

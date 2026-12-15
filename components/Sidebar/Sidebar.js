@@ -48,7 +48,6 @@ export default function Sidebar({ open = false, collapsed = false, onClose }) {
         }
 
         const data = await response.json();
-        console.log("Permisos obtenidos:", data); // Verifica los permisos obtenidos
         setPermisos(data.map((item) => item.permiso)); // Extraer solo los nombres de los permisos
       } catch (err) {
         setError(err.message);

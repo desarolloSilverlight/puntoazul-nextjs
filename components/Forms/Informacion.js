@@ -68,18 +68,14 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
   }, [propEstado, readonly]);
   
   useEffect(() => {
-    console.log('Modal isOpen state:', isOpen);
   }, [isOpen]);
 
   // Modal de tratamiento de datos - Solo aparece cuando el estado es "Iniciado"
   useEffect(() => {
-    console.log("Estado actual en Informacion.js:", estado);
     // Solo mostrar el modal cuando el estado es "Iniciado"
     if (estado === "Iniciado") {
-      console.log("Mostrando modal de tratamiento (Informacion.js)");
       setConsentOpen(true);
     } else {
-      console.log("Ocultando modal de tratamiento (Informacion.js)");
       setConsentOpen(false);
     }
     setConsentLoading(false);
@@ -234,7 +230,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
         
         // Si está en modo readonly y tiene propIdInformacionF, usar datos del cliente específico
         if (readonly && propIdInformacionF) {
-          console.log("Modo validación: cargando datos del cliente con idInformacionF:", propIdInformacionF);
           response = await fetch(`${API_BASE_URL}/informacion-f/getInformacion/${propIdInformacionF}`, {
             method: "GET",
             headers: { "Content-Type": "application/json" },
@@ -242,7 +237,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
         } else {
           // Modo normal: usar datos del usuario logueado
           const idUsuario = localStorage.getItem("id");
-          console.log("Modo normal: cargando datos del usuario con idUsuario:", idUsuario);
           response = await fetch(`${API_BASE_URL}/informacion-f/getByIdUsuario/${idUsuario}`, {
             method: "GET",
             headers: { "Content-Type": "application/json" },
@@ -251,14 +245,12 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
 
         if (!response.ok) {
           if (response.status === 404) {
-            console.log("No se encontraron datos para este registro.");
             return;
           }
           throw new Error(`Error ${response.status}: ${response.statusText}`);
         }
 
         const data = await response.json();
-        console.log("Datos obtenidos:", data);
         
         // Solo actualizar localStorage en modo normal (no readonly)
         if (!readonly) {
@@ -350,7 +342,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
       ...formData,
       fechaDiligenciamiento: fechaFinal
     };
-    console.log("Estado actual de formData:", formDataFinal);
     const camposVacios = camposRequeridos.filter(campo => !formDataFinal[campo]);
 
     if (camposVacios.length > 0) {
@@ -376,7 +367,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
       ...formDataFinal,
       idUsuario,
     };
-    console.log("Datos del formulario a enviar:", updatedFormData);
 
     try {
       // Verificar si el usuario ya tiene datos guardados
@@ -399,7 +389,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
         }
 
         const result = await response.json();
-        console.log("Formulario actualizado:", result);
         alert("Formulario actualizado correctamente.");
         
         // Actualizar localStorage con el estado actual
@@ -426,7 +415,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
         }
 
         const result = await response.json();
-        console.log("Formulario creado:", result);
         alert("Formulario creado correctamente.");
         localStorage.setItem("idInformacionF", result.data.idInformacionF);
         // Guardar tipoReporte en localStorage al crear nuevo registro
@@ -638,7 +626,6 @@ export default function FormularioAfiliado({ color, readonly, idInformacionF: pr
           <i
             className="fa-solid fa-circle-info text-blue-500 cursor-pointer"
             onClick={() => {
-              console.log('Icon clicked, opening modal');
               setIsOpen(true);
             }}
           ></i>

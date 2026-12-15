@@ -26,12 +26,7 @@ export default function CardRenovarFormulariosB() {
       const dataFiltrada = Array.isArray(data) ? data.filter(f => f.estado === 'Finalizado') : [];
       setFormularios(dataFiltrada);
       
-      console.log('📊 Formularios recibidos del backend:', data.length);
-      console.log('✅ Formularios finalizados filtrados:', dataFiltrada.length);
       if (data.length !== dataFiltrada.length) {
-        console.warn('⚠️ Se filtraron registros con estado diferente a "Finalizado":', 
-          data.filter(f => f.estado !== 'Finalizado').map(f => ({ nit: f.nit, estado: f.estado }))
-        );
       }
     } catch (error) {
       console.error('Error cargando formularios:', error);
@@ -85,11 +80,9 @@ export default function CardRenovarFormulariosB() {
 
     if (!confirmacion) return;
 
-    console.log('🔄 Renovando formularios:', seleccionados);
 
     try {
       const requestData = { idsInformacionB: seleccionados };
-      console.log('📤 Request data:', requestData);
 
       const response = await fetch(`${API_BASE_URL}/informacion-b/renovar-formularios`, {
         method: 'POST',
@@ -100,16 +93,13 @@ export default function CardRenovarFormulariosB() {
         body: JSON.stringify(requestData)
       });
 
-      console.log('📥 Response status:', response.status);
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error('❌ Error response:', errorText);
         throw new Error(`Error ${response.status}: ${errorText}`);
       }
 
       const result = await response.json();
-      console.log('✅ Success response:', result);
 
       alert(`Formularios renovados exitosamente. Se crearon copias en el historial y los formularios están listos para ser diligenciados nuevamente.`);
       

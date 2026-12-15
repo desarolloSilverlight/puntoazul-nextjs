@@ -21,7 +21,6 @@ export default function CardPerfiles({ color, onEdit }) {
       }
 
       const data = await response.json();
-      console.log( data); // Ver datos en consola
       const perfilesArray = Object.entries(data).map(([nombre, cantidad]) => ({
         nombre,
         cantidad,
@@ -95,7 +94,6 @@ export default function CardPerfiles({ color, onEdit }) {
                       className="bg-blueGray-700 active:bg-blueGray-600 text-white font-bold uppercase text-xs px-4 py-2 rounded shadow hover:shadow-md outline-none focus:outline-none mr-1 ease-linear transition-all duration-150"
                       type="button"
                       onClick={() => {
-                        console.log("Perfil seleccionado:", perfil.nombre); // Verifica el valor de perfil.nombre
                         onEdit(perfil.nombre);
                       }}
                     >

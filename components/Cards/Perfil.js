@@ -23,10 +23,8 @@ export default function Perfil({ nombre, onBack }) {
 
   // Obtener los accesos seleccionados para el perfil desde el backend
   useEffect(() => {
-    console.log("Nombre recibido en Perfil:", nombre); // Verifica el valor de nombre
     const fetchAccesosSeleccionados = async () => {
       try {
-        console.log("Fetching accesos seleccionados para el perfil:", nombre); // Verifica el nombre del perfil
         const response = await fetch(`${API_BASE_URL}/users/accesos?idPerfil=${nombre}`, {
           method: "GET",
           headers: { "Content-Type": "application/json" },
@@ -38,7 +36,6 @@ export default function Perfil({ nombre, onBack }) {
         }
   
         const data = await response.json();
-        console.log("Datos de accesos seleccionados:", data); // Verifica los datos recibidos
   
         // Extraer los valores de "permiso" y actualizar el estado
         const permisosSeleccionados = data.map((item) => item.permiso);

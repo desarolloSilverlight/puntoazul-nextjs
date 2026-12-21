@@ -1,4 +1,6 @@
-# Prompt Backend: Reporte "Formulario" (Reportes > Formulario)
+# Prompt Backend: Reporte "Registro Formulario XLSX" (Reportes)
+
+> **Actualización:** el Excel ahora solo lleva los datos de registro ("Información sobre el vinculado" en Línea Base, "Información sobre el Afiliado" en Literal B). Basta con devolver `{ "formularios": [...] }`, una fila por vinculado/afiliado. **Los arreglos de detalle (primarios, secundarios, plásticos, productos, etc.) ya no se usan** y se pueden quitar de la respuesta para que sea más liviana. Las secciones de abajo sobre el detalle quedan sin efecto.
 
 ## Contexto
 En **Reportes** se agregó la opción **Formulario** (Línea Base y Literal B). El usuario elige el **año reportado**, pulsa Buscar y el front descarga un Excel con **todo lo digitado en los formularios de ese año**. El front arma el Excel; el backend solo debe devolver los datos.

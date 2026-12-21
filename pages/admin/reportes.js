@@ -3,11 +3,12 @@ import Admin from "layouts/Admin.js";
 import { API_BASE_URL } from "../../utils/config";
 import ConsolidadoF from "components/Reports/ConsolidadoF";
 import ConsolidadoB from "components/Reports/ConsolidadoB";
-import { Bar, Pie, Line } from 'react-chartjs-2';
+import { Bar, Pie, Line, Doughnut } from 'react-chartjs-2';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import html2canvas from 'html2canvas';
 import ExcelJS from 'exceljs';
+import { pedirFormatos, pedirFormatoConEndpointsActuales, crearFormatoPdf, nombreArchivoFormato } from "../../utils/formatoLineaBase";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -42,6 +43,9 @@ export default function Reportes() {
   // Año con el que se hizo la última búsqueda (el selector puede cambiar sin volver a buscar)
   const [anoConsultado, setAnoConsultado] = useState("");
   const [generandoZip, setGenerandoZip] = useState(false);
+  // Registro Formatos (Línea Base): id que se está descargando y avance del ZIP
+  const [descargandoFormato, setDescargandoFormato] = useState(null);
+  const [avanceFormatos, setAvanceFormatos] = useState("");
   // Modal para cambiar el estado de un formulario
   const [empresaEditar, setEmpresaEditar] = useState(null);
   const [nuevoEstado, setNuevoEstado] = useState("");
@@ -290,6 +294,64 @@ export default function Reportes() {
     }
   };
 
+  // PDF con todo lo registrado por un vinculado (Línea Base)
+  const descargarFormato = async (empresa) => {
+    setDescargandoFormato(empresa.idInformacionF);
+    try {
+      let detalle;
+      try {
+        const lista = await pedirFormatos(anoConsultado, empresa.idInformacionF);
+        detalle = lista.find((d) => String(d.idInformacionF) === String(empresa.idInformacionF));
+        if (!detalle) throw new Error("No hay información registrada para este vinculado.");
+      } catch (error) {
+        if (error.status !== 404) throw error;
+        detalle = await pedirFormatoConEndpointsActuales(empresa.idInformacionF);
+      }
+      const doc = await crearFormatoPdf(empresa, detalle, anoConsultado);
+      doc.save(nombreArchivoFormato(empresa, anoConsultado));
+    } catch (error) {
+      console.error("Error al generar el formato:", error);
+      alert("No se pudo generar el PDF: " + error.message);
+    } finally {
+      setDescargandoFormato(null);
+    }
+  };
+
+  // ZIP con el PDF de cada vinculado de la consulta
+  const generarZipFormatos = async () => {
+    setAvanceFormatos("Consultando...");
+    try {
+      const detalles = await pedirFormatos(anoConsultado);
+      const porId = new Map(detalles.map((d) => [String(d.idInformacionF), d]));
+      const JSZip = (await import("jszip")).default;
+      const zip = new JSZip();
+      const faltantes = [];
+      for (let i = 0; i < datosReporte.length; i++) {
+        const empresa = datosReporte[i];
+        setAvanceFormatos(`${i + 1} de ${datosReporte.length}`);
+        const detalle = porId.get(String(empresa.idInformacionF));
+        if (!detalle) {
+          faltantes.push(`${empresa.nit || "sin NIT"} - ${empresa.nombre || "sin nombre"}`);
+          continue;
+        }
+        const doc = await crearFormatoPdf(empresa, detalle, anoConsultado);
+        zip.file(nombreArchivoFormato(empresa, anoConsultado), doc.output("arraybuffer"));
+        await new Promise((r) => setTimeout(r, 0)); // no congelar la pantalla
+      }
+      if (faltantes.length === datosReporte.length) throw new Error("El servidor no devolvió información de ningún vinculado.");
+      if (faltantes.length) zip.file("faltantes.txt", "Vinculados sin información registrada:\n" + faltantes.join("\n"));
+      saveAs(await zip.generateAsync({ type: "blob", compression: "DEFLATE" }), `formatos_linea_base_${anoConsultado}.zip`);
+    } catch (error) {
+      console.error("Error al generar el ZIP de formatos:", error);
+      alert(
+        "No se pudo generar el ZIP de formatos: " +
+        (error.status === 404 ? "el back aún no tiene el endpoint reporteFormatos." : error.message)
+      );
+    } finally {
+      setAvanceFormatos("");
+    }
+  };
+
   // Descarga un ZIP con las cartas de las empresas en estado Finalizado del año consultado
   const generarZipCartas = async () => {
     setGenerandoZip(true);
@@ -322,27 +384,7 @@ export default function Reportes() {
     }
   };
 
-  // ---------- Reporte "Formulario": Excel con todo lo digitado en el formulario del año ----------
-  const PALABRAS_FORMULARIO = {
-    facturacion: 'facturación', direccion: 'dirección', telefono: 'teléfono', anio: 'año', ano: 'año',
-    razon: 'razón', informacion: 'información', numero: 'número', codigo: 'código', electronico: 'electrónico',
-    descripcion: 'descripción', categoria: 'categoría', fabricacion: 'fabricación', distribucion: 'distribución',
-    geografica: 'geográfica', pais: 'país', empresa: 'empresa', medicas: 'médicas', plastico: 'plástico',
-    plasticos: 'plásticos', liquidos: 'líquidos', construccion: 'construcción', reporte: 'reporte', nit: 'NIT', estandar: 'estándar', ningun: 'ningún',
-  };
-  const etiquetaFormulario = (columna) => {
-    const clave = String(columna);
-    if (ETIQUETAS_CAMPO[clave]) return ETIQUETAS_CAMPO[clave];
-    const palabras = clave.replace(/_/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim().split(/\s+/);
-    return palabras.map((p, i) => {
-      let w = /^[A-Z0-9]{2,}$/.test(p) ? p : p.toLowerCase();
-      w = PALABRAS_FORMULARIO[w] || w;
-      return i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w;
-    }).join(' ');
-  };
-  // Los ids internos no le sirven a quien lee el Excel
-  const COLUMNAS_SENSIBLES = ['password', 'resetpasswordtokenhash', 'resetpasswordexpires', 'changepass', 'huella'];
-  const esColumnaInterna = (c) => /^id([A-Z_]|$)/.test(String(c)) || COLUMNAS_SENSIBLES.includes(String(c).toLowerCase());
+  // ---------- Reporte "Formulario": Excel con los datos de registro del vinculado / afiliado ----------
   // Excel rechaza caracteres de control y textos de más de 32.767 caracteres: por eso mostraba "Hemos encontrado un problema"
   const limpiarTextoExcel = (t) => String(t)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
@@ -367,29 +409,42 @@ export default function Reportes() {
     if (/^\s*[\[{]/.test(t)) return detalleLegible(t);
     return t;
   };
-  // Texto JSON como {"PET":"0","HDPE":"0"} -> objeto plano (clave: valor). Si no lo es, devuelve null
-  const objetoPlano = (v) => {
-    let x = v;
-    for (let i = 0; i < 2 && typeof x === 'string' && /^\s*[{"]/.test(x); i++) {
-      try { x = JSON.parse(x); } catch (e) { break; }
-    }
-    if (x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0 &&
-        Object.values(x).every((val) => val === null || typeof val !== 'object')) return x;
-    return null;
-  };
-  const etiquetaClaveMaterial = (k) => String(k).replace(/_/g, ' ').trim().split(/\s+/).map((p) => {
-    if (/^[A-ZÁÉÍÓÚÑ]+$/.test(p) && p.length > 5) {
-      const w = p.toLowerCase();
-      return (PALABRAS_FORMULARIO[w] || w).replace(/^./, (c) => c.toUpperCase());
-    }
-    return p;
-  }).join(' ');
-  const numeroSiAplica = (v) => (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) ? Number(v) : v);
-  const NOMBRES_HOJA_FORMULARIO = {
-    formularios: 'Formulario', formulario: 'Formulario', primarios: 'Empaques primarios', secundarios: 'Empaques secundarios',
-    plasticos: 'Empaques plásticos', retornables: 'Envases retornables', distribucion: 'Distribución',
-    distribucionGeografica: 'Distribución geográfica', productos: 'Productos',
-  };
+  // [Encabezado, ...nombres posibles del campo (en minúscula y sin guiones bajos)]
+  const CAMPOS_REGISTRO_LINEA_BASE = [
+    ['Nombre o razón social', 'nombre'],
+    ['NIT', 'nit'],
+    ['Dirección', 'direccion'],
+    ['Ciudad', 'ciudad'],
+    ['País', 'pais'],
+    ['Correo de facturación', 'correofacturacion'],
+    ['Persona de contacto', 'personacontacto'],
+    ['Teléfono', 'telefono'],
+    ['Celular', 'celular'],
+    ['Cargo', 'cargo'],
+    ['Correo electrónico', 'correoelectronico'],
+    ['Fecha de diligenciamiento', 'fechadiligenciamiento'],
+    ['Año reportado', 'anioreportado', 'anoreportado'],
+    ['Empresas representadas', 'empresasrepresentadas', 'empresas'],
+    ['Tipo de reporte', 'tiporeporte', 'reporte'],
+  ];
+  const CAMPOS_REGISTRO_LITERAL_B = [
+    ['Nombre o razón social', 'nombre'],
+    ['NIT', 'nit'],
+    ['Dirección', 'direccion'],
+    ['Ciudad', 'ciudad'],
+    ['Teléfono', 'telefono'],
+    ['Representante legal', 'representante'],
+    ['Teléfono representante', 'telefonore'],
+    ['Persona de contacto', 'contactore'],
+    ['Cargo', 'cargore', 'cargo'],
+    ['Correo', 'correore'],
+    ['Año de diligenciamiento', 'ano'],
+    ['Año de reporte', 'anoreporte', 'anioreportado'],
+    ['Titulares representados', 'titulares'],
+    ['Origen', 'origen'],
+    ['Correo de facturación', 'correofacturacion'],
+    ['Tipo de asociado', 'tipoasociado'],
+  ];
 
   const descargarFormulario = async () => {
     setGenerandoFormulario(true);
@@ -422,70 +477,52 @@ export default function Reportes() {
         alert('El servidor respondió con la lista de usuarios y no con los datos de los formularios. El endpoint reporteFormulario debe devolver lo digitado en el formulario del año (revisa PROMPT_BACKEND_FORMULARIO.md).');
         return;
       }
-      const ordenHojas = [llavePrincipal, ...llaves.filter((k) => k !== llavePrincipal)];
+      // Una sola hoja: solo los datos de registro del vinculado / afiliado, en el orden del formulario.
+      // Cada campo acepta los nombres en camelCase o con guion bajo (correoFacturacion / correo_facturacion).
+      const columnas = esF ? CAMPOS_REGISTRO_LINEA_BASE : CAMPOS_REGISTRO_LITERAL_B;
+      const normalizar = (k) => String(k).replace(/_/g, '').toLowerCase();
+      const filas = datos[llavePrincipal].map((fila) => {
+        const porClave = {};
+        Object.keys(fila || {}).forEach((k) => { porClave[normalizar(k)] = fila[k]; });
+        return columnas.map(([, ...claves]) => {
+          const clave = claves.find((c) => porClave[c] !== undefined && porClave[c] !== null && porClave[c] !== '');
+          return clave ? valorFormulario(porClave[clave]) : '';
+        });
+      });
 
       const wb = new ExcelJS.Workbook();
       const borde = { style: 'thin', color: { argb: 'FFD0D7DE' } };
       const bordes = { top: borde, left: borde, bottom: borde, right: borde };
+      const ws = wb.addWorksheet(esF ? 'Información del vinculado' : 'Información del afiliado', { views: [{ state: 'frozen', ySplit: 1 }] });
 
-      ordenHojas.forEach((llave) => {
-        const filas = datos[llave];
-        if (!filas || filas.length === 0) return;
-        const claves = [];
-        filas.forEach((fila) => Object.keys(fila || {}).forEach((k) => {
-          if (!claves.includes(k) && !esColumnaInterna(k)) claves.push(k);
-        }));
-        // Una columna por dato: si un campo trae {"PET":"0","HDPE":"0"} se separa en "Campo – PET", "Campo – HDPE"
-        const columnas = [];
-        claves.forEach((c) => {
-          const conObjeto = filas.filter((fila) => objetoPlano((fila || {})[c]));
-          if (conObjeto.length > 0) {
-            const subclaves = [];
-            conObjeto.forEach((fila) => Object.keys(objetoPlano(fila[c])).forEach((k) => { if (!subclaves.includes(k)) subclaves.push(k); }));
-            subclaves.forEach((k) => columnas.push({
-              clave: c + '.' + k,
-              etiqueta: etiquetaFormulario(c) + ' – ' + etiquetaClaveMaterial(k),
-              valor: (fila) => {
-                const o = objetoPlano((fila || {})[c]);
-                return o && k in o ? valorFormulario(numeroSiAplica(o[k])) : '';
-              },
-            }));
-          } else {
-            columnas.push({ clave: c, etiqueta: etiquetaFormulario(c), valor: (fila) => valorFormulario((fila || {})[c]) });
-          }
-        });
-        const nombreHoja = (NOMBRES_HOJA_FORMULARIO[llave] || etiquetaFormulario(llave)).slice(0, 31);
-        const ws = wb.addWorksheet(nombreHoja, { views: [{ state: 'frozen', ySplit: 1 }] });
-
-        const cab = ws.addRow(columnas.map((c) => limpiarTextoExcel(c.etiqueta)));
-        cab.height = 32;
-        cab.eachCell((cell) => {
-          cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A3A52' } };
-          cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-          cell.border = bordes;
-        });
-
-        filas.forEach((fila, i) => {
-          const row = ws.addRow(columnas.map((c) => c.valor(fila)));
-          row.eachCell({ includeEmpty: true }, (cell) => {
-            cell.alignment = { vertical: 'top', wrapText: true };
-            cell.border = bordes;
-            if (i % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F7FB' } };
-          });
-        });
-
-        columnas.forEach((c, i) => {
-          let max = Math.min(c.etiqueta.length, 28);
-          filas.forEach((fila) => {
-            String(c.valor(fila)).split('\n').forEach((l) => { if (l.length > max) max = l.length; });
-          });
-          ws.getColumn(i + 1).width = Math.max(12, Math.min(max + 3, 50));
-          // NIT y teléfonos como texto para que Excel no los convierta en número
-          if (/nit|telefono|celular/i.test(String(c.clave))) ws.getColumn(i + 1).numFmt = '@';
-        });
-        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnas.length } };
+      const cab = ws.addRow(columnas.map(([etiqueta]) => etiqueta));
+      cab.height = 32;
+      cab.eachCell((cell) => {
+        cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A3A52' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = bordes;
       });
+
+      filas.forEach((fila, i) => {
+        const row = ws.addRow(fila);
+        row.eachCell({ includeEmpty: true }, (cell) => {
+          cell.alignment = { vertical: 'top', wrapText: true };
+          cell.border = bordes;
+          if (i % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F7FB' } };
+        });
+      });
+
+      columnas.forEach(([etiqueta, ...claves], i) => {
+        let max = etiqueta.length;
+        filas.forEach((fila) => {
+          String(fila[i]).split('\n').forEach((l) => { if (l.length > max) max = l.length; });
+        });
+        ws.getColumn(i + 1).width = Math.max(12, Math.min(max + 3, 50));
+        // NIT y teléfonos como texto para que Excel no los convierta en número
+        if (claves.some((c) => /nit|telefono|celular/.test(c))) ws.getColumn(i + 1).numFmt = '@';
+      });
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columnas.length } };
 
       const nombreArchivo = `Informe_Registro_Formulario_${esF ? 'Linea_Base' : 'Literal_B'}_${ano}.xlsx`;
       const buffer = await wb.xlsx.writeBuffer();
@@ -2586,36 +2623,38 @@ export default function Reportes() {
         return acc;
       }, {});
 
+      // Un color distinto por estado, listados en el orden del proceso
+      const PALETA = [
+        ['guardado', '#94a3b8'],
+        ['pendiente', '#f59e0b'],
+        ['rechazado', '#ef4444'],
+        ['aprobado', '#1c9fd4'],
+        ['finalizado', '#6da62b'],
+        ['firmado', '#0f766e'],
+      ];
+      const posicion = (estado) => {
+        const n = PALETA.findIndex(([clave]) => estado.toLowerCase().includes(clave));
+        return n === -1 ? PALETA.length : n;
+      };
+      const color = (estado) => PALETA[posicion(estado)]?.[1] || '#64748b';
+
+      const nombres = Object.keys(estados).sort((a, b) => posicion(a) - posicion(b));
+      const total = datosReporte.length;
+      const porcentaje = (n) => (total > 0 ? ((n / total) * 100).toFixed(1) : '0.0');
+
       const data = {
-        labels: Object.keys(estados),
+        labels: nombres,
         datasets: [{
           label: 'Número de Empresas',
-          data: Object.values(estados),
-          backgroundColor: Object.keys(estados).map(estado => {
-            const estadoLower = estado.toLowerCase();
-            if (estadoLower.includes('finalizado') || estadoLower.includes('aprobado')) return 'rgba(34, 197, 94, 0.6)';
-            if (estadoLower.includes('firmado')) return 'rgba(34, 197, 94, 0.6)';
-            if (estadoLower.includes('guardado')) return 'rgba(59, 130, 246, 0.6)';
-            if (estadoLower.includes('pendiente')) return 'rgba(245, 158, 11, 0.6)';
-            if (estadoLower.includes('rechazado')) return 'rgba(239, 68, 68, 0.6)';
-            if (estadoLower.includes('iniciado')) return 'rgba(156, 163, 175, 0.6)';
-            return 'rgba(107, 114, 128, 0.6)';
-          }),
-          borderColor: Object.keys(estados).map(estado => {
-            const estadoLower = estado.toLowerCase();
-            if (estadoLower.includes('finalizado') || estadoLower.includes('aprobado')) return 'rgba(34, 197, 94, 1)';
-            if (estadoLower.includes('firmado')) return 'rgba(34, 197, 94, 1)';
-            if (estadoLower.includes('guardado')) return 'rgba(59, 130, 246, 1)';
-            if (estadoLower.includes('pendiente')) return 'rgba(245, 158, 11, 1)';
-            if (estadoLower.includes('rechazado')) return 'rgba(239, 68, 68, 1)';
-            if (estadoLower.includes('iniciado')) return 'rgba(156, 163, 175, 1)';
-            return 'rgba(107, 114, 128, 1)';
-          }),
-          borderWidth: 1,
+          data: nombres.map((e) => estados[e]),
+          backgroundColor: nombres.map(color),
+          borderColor: '#ffffff',
+          borderWidth: 3,
+          hoverOffset: 8,
         }]
       };
 
-      const title = literal === 'literal_b' 
+      const title = literal === 'literal_b'
         ? `Estados de Literal B${cliente ? ` - ${cliente}` : ''}`
         : `Estados de Línea Base${cliente ? ` - ${cliente}` : ''}`;
 
@@ -2624,26 +2663,37 @@ export default function Reportes() {
           <h3 className="text-lg font-semibold mb-4 text-center">
             {title}
           </h3>
-          <div className="max-w-md mx-auto">
-            <Pie data={data} options={{
-              responsive: true,
-              plugins: {
-                legend: {
-                  position: 'bottom',
-                },
-                tooltip: {
-                  callbacks: {
-                    label: function(context) {
-                      const label = context.label || '';
-                      const value = context.parsed || 0;
-                      const total = context.dataset.data.reduce((a, b) => a + b, 0);
-                      const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
-                      return `${label}: ${value} empresas (${percentage}%)`;
+          <div className="pa-donut">
+            <div className="pa-donut__chart">
+              <Doughnut data={data} options={{
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                layout: { padding: 8 },
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      label: (context) => `${context.label}: ${context.parsed} empresas (${porcentaje(context.parsed)}%)`
                     }
                   }
                 }
-              }
-            }} />
+              }} />
+              <div className="pa-donut__center">
+                <strong>{total}</strong>
+                <span>empresas</span>
+              </div>
+            </div>
+            <ul className="pa-donut__legend">
+              {nombres.map((estado) => (
+                <li key={estado}>
+                  <span className="pa-donut__dot" style={{ background: color(estado) }} />
+                  <span className="pa-donut__name">{estado}</span>
+                  <strong>{estados[estado]}</strong>
+                  <span className="pa-donut__pct">{porcentaje(estados[estado])}%</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       );
@@ -3238,7 +3288,21 @@ export default function Reportes() {
                   title={`Descargar las cartas de las empresas finalizadas del año ${anoConsultado}`}
                 >
                   <i className={generandoZip ? "fas fa-spinner fa-spin" : "fas fa-file-archive"}></i>
-                  {generandoZip ? "Generando..." : "Generar ZIP"}
+                  {generandoZip ? "Generando..." : literal === "linea_base" ? "Generar ZIP Cartas" : "Generar ZIP"}
+                </button>
+              )}
+
+              {/* Botón Generar ZIP Formatos: solo Línea Base, reporte Estado */}
+              {literal === "linea_base" && reporte === "estado" && Array.isArray(datosReporte) && datosReporte.length > 0 && (
+                <button
+                  type="button"
+                  className="pa-btn h-12 text-xs uppercase"
+                  onClick={generarZipFormatos}
+                  disabled={!!avanceFormatos}
+                  title={`Descargar el PDF de cada vinculado del año ${anoConsultado}`}
+                >
+                  <i className={avanceFormatos ? "fas fa-spinner fa-spin" : "fas fa-file-pdf"}></i>
+                  {avanceFormatos ? `Generando ${avanceFormatos}` : "Generar ZIP Formatos"}
                 </button>
               )}
             </div>
@@ -3776,6 +3840,7 @@ export default function Reportes() {
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Estado</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Acción</th>
                             <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Documento Adjunto</th>
+                            <th className="border border-gray-300 px-4 py-3 text-center font-semibold">Registro Formatos</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -3848,6 +3913,17 @@ export default function Reportes() {
                                   ) : (
                                     <span className="text-gray-400 text-sm">-</span>
                                   )}
+                                </td>
+                                <td className="border border-gray-300 px-4 py-3 text-center">
+                                  <button
+                                    type="button"
+                                    className="pa-btn-edit"
+                                    onClick={() => descargarFormato(empresa)}
+                                    disabled={!empresa.idInformacionF || descargandoFormato !== null}
+                                  >
+                                    <i className={descargandoFormato === empresa.idInformacionF ? "fas fa-spinner fa-spin" : "fas fa-file-pdf"} aria-hidden="true"></i>
+                                    {descargandoFormato === empresa.idInformacionF ? "Generando..." : "Descargar"}
+                                  </button>
                                 </td>
                               </tr>
                             );

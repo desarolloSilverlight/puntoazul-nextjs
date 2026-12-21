@@ -3,6 +3,9 @@ import Modal from "react-modal";
 import PropTypes from "prop-types";
 import { API_BASE_URL } from "../../utils/config";
 
+// Año de diligenciamiento vigente: 2027 desde ya; a partir de 2028 avanza solo con la fecha.
+const ANO_VIGENTE = Math.max(new Date().getFullYear(), 2027);
+
 export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, estado: propEstado, readonly = false, idInformacionB: propIdInformacionB, onEstadoChange }) {
   // Necesario para accesibilidad con react-modal
   if (typeof window !== "undefined") {
@@ -19,8 +22,8 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
     contactoRe: "",
     cargo: "",
     correoRe: "",
-    ano: new Date().getFullYear().toString(), // Inicializar con el año actual
-    anoReporte: (new Date().getFullYear() - 1).toString(), // Inicializar con el año anterior
+    ano: ANO_VIGENTE.toString(), // Inicializar con el año vigente
+    anoReporte: (ANO_VIGENTE - 1).toString(), // Inicializar con el año anterior al vigente
     titulares: "",
     origen: "",
     correoFacturacion: "",
@@ -124,22 +127,13 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
     }
   };
 
-  // Años permitidos para anoReporte: año actual -2 y -1
-  const currentYear = new Date().getFullYear();
-  const allowedYearsReporte = [currentYear - 1, currentYear - 2];
-  
-  // Años permitidos para ano: año actual y año anterior
-  const allowedYears = [currentYear, currentYear - 1];
+  // Año de diligenciamiento: vigente y anterior. Año reporte: los dos anteriores al vigente.
+  const allowedYears = [ANO_VIGENTE, ANO_VIGENTE - 1];
+  const allowedYearsReporte = [ANO_VIGENTE - 1, ANO_VIGENTE - 2];
 
-  // Asegurar valor inicial válido si no viene del backend
-  useEffect(() => {
-    if (!formData.anoReporte) {
-      setFormData(prev => ({ ...prev, anoReporte: allowedYearsReporte[0].toString() }));
-    } else if (!allowedYearsReporte.map(String).includes(formData.anoReporte)) {
-      setFormData(prev => ({ ...prev, anoReporte: allowedYearsReporte[0].toString() }));
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.anoReporte]);
+  // Si el formulario guardado tiene un año más antiguo, se conserva como opción para no alterarlo
+  const conValorGuardado = (anos, valor) =>
+    valor && !anos.map(String).includes(String(valor)) ? [...anos, valor] : anos;
 
   // useEffect para traer nombre y nit del usuario al cargar el componente (solo en modo normal)
   useEffect(() => {
@@ -216,8 +210,9 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
           contactoRe: data.contactoRe || "",
           cargoRe: data.cargoRe || "",
           correoRe: data.correoRe || "",
-          ano: data.ano || "",
-          anoReporte: data.anoReporte || "",
+          // Un formulario sin diligenciar ("Iniciado") arranca con los años vigentes
+          ano: (data.estado !== "Iniciado" && data.ano) || ANO_VIGENTE.toString(),
+          anoReporte: (data.estado !== "Iniciado" && data.anoReporte) || (ANO_VIGENTE - 1).toString(),
           titulares: data.titulares || "",
           origen: data.origen || "",
           correoFacturacion: data.correoFacturacion || "",
@@ -546,7 +541,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                 disabled={isDisabled}
                 required
               >
-                {allowedYears.map(y => (
+                {conValorGuardado(allowedYears, formData.ano).map(y => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
@@ -569,7 +564,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                 disabled={isDisabled}
                 required
               >
-                {allowedYearsReporte.map(y => (
+                {conValorGuardado(allowedYearsReporte, formData.anoReporte).map(y => (
                   <option key={y} value={y}>{y}</option>
                 ))}
               </select>
@@ -657,6 +652,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                 <option value="">Seleccione ...</option>
                 <option value="Importador">Importador</option>
                 <option value="Titular de registro">Titular de registro</option>
+                <option value="Titular de registro e Importador">Titular de registro e Importador</option>
               </select>
             </div>
           </div>
@@ -730,7 +726,7 @@ export default function FormularioAfiliado({ color, idUsuario: propIdUsuario, es
                     ["13", "Titulares representados", "Número", "Cantidad de titulares de registros sanitarios representados en el plan por la empresa asociada a la Corporación, adicional a esta última."],
                     ["14", "Capital de origen (Nacional o Multinacional)", "Texto", "Diligencie si el capital de origen de su compañía es Nacional o Multinacional."],
                     ["15", "Correo de Facturación", "Texto", "Diligencie el correo de facturación de su compañía."],
-                    ["16", "Tipo de Asociado", "Lista", "Seleccione si su compañía es Importador o Titular de registro."],
+                    ["16", "Tipo de Asociado", "Lista", "Seleccione si su compañía es Importador, Titular de registro, o ambos (Titular de registro e Importador)."],
                   ].map((row, index) => (
                     <tr key={index} className="hover:bg-gray-100">
                       {row.map((cell, cellIndex) => (
